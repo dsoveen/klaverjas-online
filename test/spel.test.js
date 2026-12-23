@@ -70,15 +70,30 @@ test("passen: na vier keer moet voorhand", () => {
   assert.throws(() => kiesTroef(s, 0, null), SpelFout);
   s = kiesTroef(s, 0, "H"); assert.equal(s.phase, "spelen");
 });
+test("draaien: twee keer rond passen, dan moet voorhand op de derde kleur", () => {
+  for (let i = 0; i < 300; i++) {
+    let s = deel(nieuwPotje({ ...DEFAULT_SETTINGS, troef: "draaien" }, 1), 1).spel;
+    for (let n = 1; n <= 2; n++) for (let j = 0; j < 4; j++) {
+      assert.equal(s.gedraaid.length, n); assert.equal(s.turn, (2 + j) % 4); assert.ok(magPassen(s));
+      const ander = ["S", "H", "C", "D"].find(k => k !== s.gedraaid.at(-1)[0]);
+      assert.throws(() => kiesTroef(s, s.turn, ander), SpelFout);
+      const g = kiesTroef(s, s.turn, s.gedraaid.at(-1)[0]); assert.equal(g.phase, "spelen"); assert.equal(g.gaat, s.turn); assert.equal(g.turn, 2);
+      s = kiesTroef(s, s.turn, null);
+    }
+    assert.equal(s.gedraaid.length, 3); assert.equal(new Set(s.gedraaid).size, 3); assert.ok(s.gedraaid.every(c => /^[SHCD][2-6]$/.test(c)));
+    assert.equal(s.turn, 2); assert.equal(magPassen(s), false); assert.throws(() => kiesTroef(s, 2, null), SpelFout);
+    s = kiesTroef(s, 2, s.gedraaid[2][0]); assert.equal(s.trump, s.gedraaid[2][0]); assert.equal(s.gaat, 2);
+  }
+});
 test("verplicht: passen kan niet, en alleen wie aan de beurt is mag iets doen", () => {
-  const p = nieuwPotje(DEFAULT_SETTINGS, 0);
+  const p = nieuwPotje({ ...DEFAULT_SETTINGS, troef: "verplicht" }, 0);
   assert.throws(() => deel(p, 1), SpelFout);
   const s = deel(p, 0).spel;
   assert.throws(() => kiesTroef(s, 1, null), SpelFout);
   assert.throws(() => kiesTroef(s, 2, "H"), SpelFout);
 });
 
-for (const variant of [A, R]) for (const troef of ["verplicht", "passen"]) for (const verzaken of ["app", "melden"])
+for (const variant of [A, R]) for (const troef of ["verplicht", "passen", "draaien"]) for (const verzaken of ["app", "melden"])
   test(`willekeurige potjes: ${variant}, ${troef}, ${verzaken}`, () => {
     const kies = l => l[Math.floor(Math.random() * l.length)];
     for (let g = 0; g < 25; g++) {
@@ -86,7 +101,7 @@ for (const variant of [A, R]) for (const troef of ["verplicht", "passen"]) for (
       while (s.phase !== "einde") {
         assert.equal(s.turn, (deler + n) % 4);
         const d = deel(s, s.turn); s = d.spel;
-        while (s.phase === "bieden") s = kiesTroef(s, s.turn, magPassen(s) && Math.random() < .7 ? null : kies(["S", "H", "C", "D"]));
+        while (s.phase === "bieden") s = kiesTroef(s, s.turn, magPassen(s) && Math.random() < .7 ? null : s.gedraaid.length ? s.gedraaid.at(-1)[0] : kies(["S", "H", "C", "D"]));
         while (s.phase === "spelen") {
           const seat = s.turn, over = d.handen[seat].cards.filter(c => !s.plays.includes(c));
           const mag = toegestaan(over, naspelen(s).slag, s.trump, variant, seat);

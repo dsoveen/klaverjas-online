@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.1";
+const APP_VERSIE = "0.2";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const net = await import(DEMO ? "./net-lokaal.js" : "./net-firebase.js");
@@ -181,7 +181,8 @@ function regels(tijdensSpel) {
   return `<div class="vak"><h2>Spelregels</h2>${tijdensSpel ? '<p class="stil">Een wijziging geldt vanaf het volgende potje.</p>' : ""}` +
     sel("variant", "Troeven", [["amsterdams", "Amsterdams"], ["rotterdams", "Rotterdams"]]) +
     `<p class="stil">${s.variant === "amsterdams" ? "Kun je niet bekennen en is de slag aan je maat, dan hoef je niet te troeven." : "Kun je niet bekennen, dan moet je altijd troeven, ook als de slag aan je maat is."}</p>` +
-    sel("troef", "Troef kiezen", [["verplicht", "Voorhand moet kiezen"], ["passen", "Om de beurt kiezen of passen"]]) +
+    sel("troef", "Troef kiezen", [["draaien", "Kleur draaien: gaan of passen"], ["passen", "Zelf een kleur kiezen of passen"], ["verplicht", "Links van de deler moet kiezen"]]) +
+    `<p class="stil">${{ draaien: "Na vier keer pas komt er een nieuwe kleur. Na weer vier keer pas moet de speler links van de deler gaan op de derde kleur.", passen: "Past iedereen, dan moet de speler links van de deler kiezen.", verplicht: "Passen kan niet." }[s.troef]}</p>` +
     sel("rounds", "Aantal rondes", [4, 8, 12, 16, 20, 24].map(n => [n, n])) +
     sel("verzaken", "Verzaken", [["app", "Kan niet, de app let op"], ["melden", "Kan wel, tegenpartij meldt het"]]) +
     (s.verzaken === "melden" ? sel("verzRoem", "Bij verzaken krijgt de tegenpartij 162 plus", [["alle", "alle roem"], ["eigen", "alleen de eigen roem"]]) : "") +
@@ -201,6 +202,7 @@ function beheer() {
   return `<div class="vak">${h}</div>`;
 }
 
+const heeftGepast = s => spel.phase === "bieden" && (s - spel.eerste + 4) % 4 < spel.passes;
 function renderSpel() {
   const ik = ikZit(), basis = ik ?? 0, n = naspelen(spel), t = totalsOf(spel.rounds, spel.set);
   const houdt = Date.now() < vast, laatste = n.slagen[n.slagen.length - 1];
@@ -217,7 +219,7 @@ function renderSpel() {
     `<span class="mid"><b>${spel.phase === "einde" && !houdt ? "Afgelopen" : "Ronde " + rondeNr + "/" + spel.set.rounds}</b>${speelt && spel.trump ? `<span class="troef">${KLEURNAAM[spel.trump]} ${TEKEN[spel.trump]}</span>` : ""}<br><u>menu</u></span>` +
     `<span><span class="naam">${esc(koppel(zij))}</span><span class="groot">${live(zij)}${t[zij]}</span></span></button><div class="laken">`;
   for (let p = ik === null ? 0 : 1; p < 4; p++) {
-    const s = (basis + p) % 4, rol = [s === deler && "deler", speelt && s === spel.gaat && "gaat " + TEKEN[spel.trump]].filter(Boolean).join(", ");
+    const s = (basis + p) % 4, rol = [s === deler && "deler", heeftGepast(s) && "past", speelt && s === spel.gaat && "gaat " + TEKEN[spel.trump]].filter(Boolean).join(", ");
     h += `<div class="wie plek${p} ${beurt === s ? "beurt" : ""}" ${p ? "" : 'style="bottom:2px;left:4px"'}>${avatar(s)}<div class="nm">${esc(naam(s))}<div class="rol">${rol}</div></div></div>`;
   }
   const slag = houdt ? laatste.kaarten : speelt ? n.slag : [];
@@ -236,13 +238,19 @@ function renderSpel() {
     let hint = "";
     if (houdt) hint = laatste.winnaar === ik ? "Slag voor jou" : "Slag voor " + esc(naam(laatste.winnaar));
     else if (spel.phase === "spelen") hint = spel.turn === ik ? (gekozen ? "Tik nog een keer om te spelen" : "Jij bent aan de beurt") : esc(naam(spel.turn)) + " is aan de beurt";
-    const rol = [ik === deler && (hint ? "jij bent deler" : "Jij bent deler"), speelt && ik === spel.gaat && "jij gaat"].filter(Boolean).join(", ");
+    const rol = [heeftGepast(ik) && (hint ? "jij past" : "Jij past"), ik === deler && (hint ? "jij bent deler" : "Jij bent deler"), speelt && ik === spel.gaat && "jij gaat"].filter(Boolean).join(", ");
     h += `<div class="hand"><div class="hint ${beurt === ik ? "aan" : ""}" role="status">${hint}${rol ? `<span style="font-weight:400;opacity:.8;color:#fff"> ${hint ? "· " : ""}${rol}</span>` : ""}</div><div class="waaier">` +
       sorteer(kaarten, spel.trump).map(c => kaartHtml(c, (mag ? (mag.includes(c) ? "kan" : "niet") : "") + (gekozen === c ? " op" : ""), "button", `data-doe="kaart" data-v="${c}"`)).join("") + "</div></div>";
   } else h += '<div class="hand"><div class="hint">Je kijkt mee. Zit je hier? Neem je plaats over via het menu.</div></div>';
   $("app").innerHTML = h + "</div>";
 }
 function middenHtml(ik) {
+  if (spel.phase === "bieden" && spel.set.troef === "draaien") {
+    const c = spel.gedraaid[spel.gedraaid.length - 1], k = KLEURNAAM[c[0]], nr = spel.gedraaid.length, moet = !magPassen(spel);
+    const kop = `<div class="gedraaid">${kaartHtml(c)}</div><p class="stil">${["Eerste", "Tweede", "Derde"][nr - 1]} kleur${nr > 1 && !spel.passes ? ": iedereen paste" : ""}</p>`;
+    if (spel.turn !== ik) return `<div class="midden licht">${kop}<p>${esc(naam(spel.turn))} ${moet ? "moet gaan op " + k : "denkt na over " + k}…</p></div>`;
+    return `<div class="midden">${kop}<h2>${moet ? "Je moet gaan op " + k : "Ga je op " + k + "?"}</h2><div class="rij">${moet ? "" : '<button class="btn groei" data-doe="troef" data-v="">Pas</button>'}<button class="btn hoofd groei" data-doe="troef" data-v="${c[0]}">Ik ga</button></div></div>`;
+  }
   if (spel.phase === "bieden") {
     const passen = magPassen(spel), gepast = spel.passes ? `<p class="stil">${spel.passes === 4 ? "Iedereen heeft gepast" : spel.passes + "× gepast"}</p>` : "";
     if (spel.turn !== ik) return `<div class="midden licht"><p>${esc(naam(spel.turn))} kiest troef…</p>${spel.passes ? `<p>${spel.passes}× gepast</p>` : ""}</div>`;

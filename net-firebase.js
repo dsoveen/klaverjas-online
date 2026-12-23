@@ -30,7 +30,9 @@ export function wijzigTafel(id, patch) {
   for (const k in patch) p[k] = patch[k] === WEG ? deleteField() : patch[k];
   return updateDoc(tafel(id), p);
 }
-const een = (ref, cb, mis) => onSnapshot(ref, s => { if (!s.exists() && s.metadata.fromCache) return; cb(s.exists() ? s.data() : null); }, mis);
+// Eigen wijzigingen pas melden als de server ze heeft. Anders vraagt de app bijvoorbeeld de kaarten op
+// voordat de server weet dat je op die plaats zit, en wordt dat geweigerd.
+const een = (ref, cb, mis) => onSnapshot(ref, { includeMetadataChanges: true }, s => { if (s.metadata.hasPendingWrites || (!s.exists() && s.metadata.fromCache)) return; cb(s.exists() ? s.data() : null); }, mis);
 export const volgTafel = (id, cb, mis) => een(tafel(id), cb, mis);
 export const volgSpel = (id, cb, mis) => een(spelDoc(id), cb, mis);
 export const volgHand = (id, seat, cb, mis) => een(doc(db, "tafels", id, "handen", String(seat)), cb, mis);

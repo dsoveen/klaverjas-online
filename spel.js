@@ -1,6 +1,6 @@
 // Verloop van een potje. Elke functie krijgt de huidige stand en geeft de nieuwe terug, of gooit een SpelFout.
 // fase: delen -> bieden -> spelen -> delen ... -> einde. turn is altijd de plaats die iets moet doen.
-import { team, schud, toegestaan, naspelen, verzakingen, KLEUREN } from "./kaarten.js";
+import { team, schud, draai, toegestaan, naspelen, verzakingen, KLEUREN } from "./kaarten.js";
 
 export class SpelFout extends Error {}
 const eis = (ok, tekst) => { if (!ok) throw new SpelFout(tekst); };
@@ -8,7 +8,7 @@ export const nieuwId = () => { const a = new Uint8Array(12); crypto.getRandomVal
 
 export function nieuwPotje(set, deler) {
   return { potje: nieuwId(), ronde: nieuwId(), phase: "delen", dealer: deler, turn: deler, eerste: (deler + 1) % 4,
-    trump: null, gaat: null, passes: 0, plays: [], rounds: [], set };
+    trump: null, gaat: null, passes: 0, gedraaid: [], plays: [], rounds: [], set };
 }
 
 export function deel(spel, seat) {
@@ -16,20 +16,24 @@ export function deel(spel, seat) {
   eis(seat === spel.turn, "Jij bent niet de deler.");
   const k = schud(), ronde = nieuwId(), voorhand = (spel.dealer + 1) % 4;
   const handen = [0, 1, 2, 3].map(s => ({ ronde, cards: k.slice(s * 8, s * 8 + 8) }));
-  return { spel: { ...spel, ronde, phase: "bieden", eerste: voorhand, turn: voorhand, trump: null, gaat: null, passes: 0, plays: [] }, handen };
+  return { spel: { ...spel, ronde, phase: "bieden", eerste: voorhand, turn: voorhand, trump: null, gaat: null, passes: 0, gedraaid: spel.set.troef === "draaien" ? [draai()] : [], plays: [] }, handen };
 }
 
-// Voorhand moet kiezen: altijd bij 'verplicht', en bij 'passen' als iedereen heeft gepast
-export const magPassen = spel => spel.phase === "bieden" && spel.set.troef === "passen" && spel.passes < 4;
+// Voorhand (links van de deler) moet: altijd bij 'verplicht', bij 'passen' als iedereen heeft gepast,
+// en bij 'draaien' op de derde gedraaide kaart
+export const magPassen = spel => spel.phase === "bieden" &&
+  ((spel.set.troef === "passen" && spel.passes < 4) || (spel.set.troef === "draaien" && spel.gedraaid.length < 3));
 
 export function kiesTroef(spel, seat, kleur) {
   eis(spel.phase === "bieden", "Er wordt nu geen troef gekozen.");
   eis(seat === spel.turn, "Je bent niet aan de beurt.");
   if (kleur === null) {
-    eis(magPassen(spel), "Je moet nu troef kiezen.");
+    eis(magPassen(spel), spel.set.troef === "draaien" ? "Je moet nu gaan." : "Je moet nu troef kiezen.");
+    if (spel.set.troef === "draaien" && spel.passes === 3) return { ...spel, passes: 0, gedraaid: spel.gedraaid.concat(draai(spel.gedraaid)), turn: spel.eerste };
     return { ...spel, passes: spel.passes + 1, turn: (seat + 1) % 4 };   // na vier keer passen is voorhand weer aan de beurt
   }
   eis(KLEUREN.includes(kleur), "Onbekende kleur.");
+  if (spel.set.troef === "draaien") eis(kleur === spel.gedraaid[spel.gedraaid.length - 1][0], "Je kunt alleen op de gedraaide kleur gaan.");
   return { ...spel, phase: "spelen", trump: kleur, gaat: seat, turn: spel.eerste };
 }
 

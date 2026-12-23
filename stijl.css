@@ -78,6 +78,7 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .vorige { position: absolute; right: 8px; bottom: 6px; font-size: 13px; font-weight: 600; background: var(--laken-diep); padding: 8px 10px; border-radius: 9px; min-height: 40px; }
 .midden { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); width: min(94%, 330px); max-height: 96%; overflow: auto; background: var(--surface); color: var(--fg); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.35); z-index: 5; }
 .midden.licht { background: none; color: #fff; box-shadow: none; width: 170px; padding: 0; font-weight: 600; }
+.gedraaid { display: flex; justify-content: center; } .midden.licht .stil { color: inherit; opacity: .85; font-weight: 500; }
 .troeven { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .troeven button { background: var(--kaart); color: var(--kaart-zwart); border: 1px solid var(--line); border-radius: 12px; min-height: 60px; font: 34px/1 system-ui, sans-serif; } .troeven .rood { color: var(--kaart-rood); }
 .uitslag { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 16px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; } .uitslag > :nth-child(3n+1) { text-align: left; color: var(--muted); }

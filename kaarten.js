@@ -3,8 +3,8 @@
 export const KLEUREN = ["S", "H", "C", "D"];
 export const KLEURNAAM = { S: "schoppen", H: "harten", C: "klaver", D: "ruiten" };
 export const TEKEN = { S: "♠\uFE0E", H: "♥\uFE0E", C: "♣\uFE0E", D: "♦\uFE0E" };
-export const WAARDENAAM = { 7: "7", 8: "8", 9: "9", T: "10", J: "B", Q: "V", K: "H", A: "A" };
-const VOLUIT = { 7: "7", 8: "8", 9: "9", T: "10", J: "boer", Q: "vrouw", K: "heer", A: "aas" };
+export const WAARDENAAM = { 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", T: "10", J: "B", Q: "V", K: "H", A: "A" };
+const VOLUIT = { 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", T: "10", J: "boer", Q: "vrouw", K: "heer", A: "aas" };
 export const VOLGORDE = "789TJQKA";            // volgorde voor roem
 const STERK = "789JQKTA", STERK_TROEF = "78QKTA9J";
 const PUNT = { 7: 0, 8: 0, 9: 0, J: 2, Q: 3, K: 4, T: 10, A: 11 };
@@ -21,6 +21,11 @@ function willekeurig(n) {
   const a = new Uint32Array(1), grens = Math.floor(2 ** 32 / n) * n;
   do { crypto.getRandomValues(a); } while (a[0] >= grens);
   return a[0] % n;
+}
+// Troef draaien: een kaart uit de rest van het dek (2 t/m 6), dus dezelfde kleur kan vaker komen
+export function draai(gehad = []) {
+  const rest = KLEUREN.flatMap(k => [..."23456"].map(w => k + w)).filter(c => !gehad.includes(c));
+  return rest[willekeurig(rest.length)];
 }
 export function schud() {
   const k = alleKaarten();

@@ -30,6 +30,7 @@ Zusje van [klaverjas-score](https://github.com/dsoveen/klaverjas-score): de tell
 
 - **Kaarten blijven geheim.** Je hand is alleen op te vragen door wie op die plaats zit. Er is geen server, dus de telefoon van de deler schudt. De app toont die kaarten niet, maar een deler met technische kennis zou ze kunnen onderscheppen. Voor spelen met bekenden is dat prima; voor spelen met vreemden is een server nodig (Firebase Cloud Functions, betaald abonnement).
 - **Plaats overnemen.** De app op het beginscherm van een iPhone telt als een andere telefoon dan Safari. Tik dan op je eigen naam en kies **Ga zitten**. Dat werkt ook midden in een potje, bijvoorbeeld bij een lege batterij.
+- **Troef** kies je per tafel op een van drie manieren. Standaard wordt er gedraaid: een kaart uit de rest van het dek (2 t/m 6) bepaalt de kleur en om de beurt ga je of pas je. Na vier keer pas komt er een nieuwe kaart, na weer vier keer pas moet de speler links van de deler gaan op de derde.
 - **Pit** telt hier alleen bij alle acht slagen. De scoreapp kijkt alleen naar 162 punten.
 - **Roem** telt de app vanzelf; je hoeft niet te kloppen.
 
