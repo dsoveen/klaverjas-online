@@ -2,7 +2,7 @@
 // Ronde: { p: wie gaat, w/z: kaartpunten, rw/rz: roem, v: wie verzaakte, tw/tz: aantal slagen }
 // Verschil met de scoreapp: hier is het aantal slagen bekend. Pit is daarom pas pit bij alle acht
 // slagen; 162 punten halen terwijl de ander een slag van 0 punten heeft, is geen pit.
-export const DEFAULT_SETTINGS = { rounds: 16, verzRoem: "alle", variant: "amsterdams", troef: "draaien", verzaken: "app", boeren: 200 };
+export const DEFAULT_SETTINGS = { rounds: 16, verzRoem: "alle", variant: "rotterdams", troef: "draaien", verzaken: "app", boeren: 200 };
 
 export function score(r, set) {
   const st = set || DEFAULT_SETTINGS;

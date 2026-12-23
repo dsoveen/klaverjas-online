@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.2";
+const APP_VERSIE = "0.3";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const net = await import(DEMO ? "./net-lokaal.js" : "./net-firebase.js");
@@ -179,7 +179,7 @@ function stoelen(tijdensSpel) {
 function regels(tijdensSpel) {
   const s = instellingen(), sel = (k, l, o) => `<label class="veld">${l}<select class="txt" data-set="${k}">${o.map(([v, t]) => optie(v, t, s[k])).join("")}</select></label>`;
   return `<div class="vak"><h2>Spelregels</h2>${tijdensSpel ? '<p class="stil">Een wijziging geldt vanaf het volgende potje.</p>' : ""}` +
-    sel("variant", "Troeven", [["amsterdams", "Amsterdams"], ["rotterdams", "Rotterdams"]]) +
+    sel("variant", "Troeven", [["rotterdams", "Rotterdams"], ["amsterdams", "Amsterdams"]]) +
     `<p class="stil">${s.variant === "amsterdams" ? "Kun je niet bekennen en is de slag aan je maat, dan hoef je niet te troeven." : "Kun je niet bekennen, dan moet je altijd troeven, ook als de slag aan je maat is."}</p>` +
     sel("troef", "Troef kiezen", [["draaien", "Kleur draaien: gaan of passen"], ["passen", "Zelf een kleur kiezen of passen"], ["verplicht", "Links van de deler moet kiezen"]]) +
     `<p class="stil">${{ draaien: "Na vier keer pas komt er een nieuwe kleur. Na weer vier keer pas moet de speler links van de deler gaan op de derde kleur.", passen: "Past iedereen, dan moet de speler links van de deler kiezen.", verplicht: "Passen kan niet." }[s.troef]}</p>` +
