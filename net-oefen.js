@@ -27,7 +27,8 @@ function robots() {
   klok = setTimeout(() => {
     const hand = st.handen[s.turn].cards;
     zetRobot(s.phase === "bieden" ? kiesTroef(s, s.turn, kiest(s, hand)) : speelKaart(s, s.turn, kiestKaart(s, s.turn, hand), hand));
-  }, naSlag ? 2700 : s.phase === "bieden" ? 1300 : 850);
+  // Na een biedronde blijft die ruim twee seconden in beeld (BODTIJD in app.js); robots wachten daarop
+  }, naSlag ? 2700 : s.phase === "bieden" ? (s.gedraaid.length > 1 && !s.passes ? 4200 : 1900) : n ? 850 : 3200);
 }
 function zetRobot(spel) {
   st.spel = spel;

@@ -86,6 +86,15 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .vrijvlag.kijker { left: 92px; }
 .midden.licht { background: none; color: #fff; box-shadow: none; width: 170px; padding: 0; font-weight: 600; }
 .gedraaid { display: flex; justify-content: center; } .midden.licht .stil { color: inherit; opacity: .85; font-weight: 500; }
+.midden.smal { width: min(calc(100% - 172px), 260px); padding: 12px; } .midden.smal h2 { font-size: 22px; } .midden.smal .troeven { grid-template-columns: 1fr 1fr; } .midden.smal .btn { padding-inline: 6px; }
+.grootteken { font: 80px/1 system-ui, sans-serif; } .grootteken.rood { color: #ff8d86; }
+/* Wat een speler zegt bij het bieden */
+.ballon { position: absolute; top: calc(100% + 9px); background: #fff; color: #16231c; font-weight: 700; font-size: 16px; line-height: 1; padding: 9px 13px; border-radius: 14px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.3); z-index: 6; text-shadow: none; }
+.ballon::before { content: ""; position: absolute; left: 50%; bottom: 100%; margin: 0 0 -1px -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: #fff; }
+.ballon.gaat { background: var(--beurt); color: #2a1f00; } .ballon.gaat::before { border-bottom-color: var(--beurt); }
+.plek2 .ballon { left: 0; } .plek2 .ballon::before { left: 22px; }
+.mijnballon { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; } .mijnballon .ballon { position: relative; top: 0; display: block; } .mijnballon .ballon::before { bottom: auto; top: 100%; margin: -1px 0 0 -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fff; } .mijnballon .ballon.gaat::before { border-top-color: var(--beurt); }
+.weg { animation: weg 2.2s linear both; } @keyframes weg { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
 .troeven { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .troeven button { background: var(--kaart); color: var(--kaart-zwart); border: 1px solid var(--line); border-radius: 12px; min-height: 60px; font: 34px/1 system-ui, sans-serif; } .troeven .rood { color: var(--kaart-rood); }
 .uitslag { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 16px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; } .uitslag > :nth-child(3n+1) { text-align: left; color: var(--muted); }
