@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.4";
+const APP_VERSIE = "0.5";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const net = await import(DEMO ? "./net-lokaal.js" : "./net-firebase.js");
@@ -45,7 +45,7 @@ const rood = k => k === "H" || k === "D";
 function kaartHtml(c, cls = "", tag = "span", attr = "") {
   return `<${tag} class="kaart ${rood(c[0]) ? "rood" : ""} ${cls}" ${attr} aria-label="${kaartnaam(c)}"><i>${WAARDENAAM[c[1]]}<s>${TEKEN[c[0]]}</s></i><b>${TEKEN[c[0]]}</b></${tag}>`;
 }
-const avatar = s => `<span class="av p${s}" aria-hidden="true">${esc(naam(s).charAt(0).toUpperCase())}</span>`;
+const avatar = s => `<span class="av p${s}" aria-hidden="true">${tafel.seats?.[s] ? esc(naam(s).charAt(0).toUpperCase()) : "?"}</span>`;
 
 // ---------- Tafel openen, maken, lid worden ----------
 function sluit() { stops.forEach(f => f()); stops = []; if (stopHand) stopHand(); stopHand = handVan = null; id = tafel = hand = null; spel = undefined; potjes = []; }
@@ -233,6 +233,8 @@ function renderSpel() {
     if (houdt && laatste.roem) h += `<div class="roemvlag">${laatste.roem} roem</div>`;
   }
   if (spel.phase === "spelen" && !houdt && laatste) h += '<button class="vorige" data-doe="menu" data-v="slag">Laatste slag</button>';
+  const vrij = vrijePlaats();
+  if (!houdt && vrij !== null && vrij !== spel.turn) h += `<button class="vrijvlag ${ik === null ? "kijker" : ""}" ${ik === null ? `data-doe="gaZitten" data-v="${vrij}"` : 'data-doe="deelLink"'}>Plaats vrij: ${ik === null ? "ga zitten" : "nodig iemand uit"}</button>`;
   if (!houdt) h += middenHtml(ik);
   h += "</div>";
 
@@ -241,6 +243,7 @@ function renderSpel() {
     const mag = aan && spel.phase === "spelen" ? (spel.set.verzaken === "app" ? toegestaan(kaarten, n.slag, spel.trump, spel.set.variant, ik) : kaarten) : null;
     let hint = "";
     if (houdt) hint = laatste.winnaar === ik ? "Slag voor jou" : "Slag voor " + esc(naam(laatste.winnaar));
+    else if (spel.turn === vrij && vrij !== null) hint = "Wachten op een speler";
     else if (spel.phase === "spelen") hint = spel.turn === ik ? (gekozen ? "Tik nog een keer om te spelen" : n.slag.length ? "Jij bent aan de beurt" : "Jij komt uit") : esc(naam(spel.turn)) + (n.slag.length ? " is aan de beurt" : " komt uit");
     const rol = [heeftGepast(ik) && (hint ? "jij past" : "Jij past"), ik === deler && (hint ? "jij bent deler" : "Jij bent deler")].filter(Boolean).join(", ");
     h += `<div class="hand"><div class="hint ${beurt === ik ? "aan" : ""}" role="status">${hint}${rol ? `<span style="font-weight:400;opacity:.8;color:#fff"> ${hint ? "· " : ""}${rol}</span>` : ""}</div><div class="waaier">` +
@@ -248,7 +251,21 @@ function renderSpel() {
   } else h += '<div class="hand"><div class="hint">Je kijkt mee. Zit je hier? Neem je plaats over via het menu.</div></div>';
   $("app").innerHTML = h + "</div>";
 }
+// Is iemand van tafel gegaan? Dan wacht het spel zodra die plaats aan de beurt is.
+function vrijePlaats() {
+  if (spel.phase === "einde") return null;
+  if (!tafel.seats?.[spel.turn]) return spel.turn;
+  const s = [0, 1, 2, 3].find(x => !tafel.seats?.[x]);
+  return s ?? null;
+}
+function vrijHtml(ik, s) {
+  const waar = ik === null ? "Er is een plaats vrij" : ["", "De plaats links van je is vrij", "De plaats tegenover je is vrij", "De plaats rechts van je is vrij"][(s - ik + 4) % 4];
+  return `<h2>${waar}</h2><p>Het spel wacht tot daar iemand gaat zitten. De kaarten en de stand blijven bewaard.</p>` +
+    (ik === null ? `<button class="btn hoofd" data-doe="gaZitten" data-v="${s}">Ga hier zitten</button>` : '<button class="btn hoofd" data-doe="deelLink">Uitnodiging delen</button>');
+}
 function middenHtml(ik) {
+  const vrij = vrijePlaats(), wacht = vrij !== null && vrij === spel.turn;
+  if (wacht && !(spel.phase === "delen" && spel.rounds.length)) return `<div class="midden ${spel.phase === "spelen" ? "laag" : ""}">${vrijHtml(ik, vrij)}</div>`;
   if (spel.phase === "bieden" && spel.set.troef === "draaien") {
     const c = spel.gedraaid[spel.gedraaid.length - 1], k = KLEURNAAM[c[0]], nr = spel.gedraaid.length, moet = !magPassen(spel);
     const kop = `<div class="gedraaid">${kaartHtml(c)}</div><p class="stil">${["Eerste", "Tweede", "Derde"][nr - 1]} kleur${nr > 1 && !spel.passes ? ": iedereen paste" : ""}</p>`;
@@ -263,7 +280,7 @@ function middenHtml(ik) {
   if (spel.phase !== "delen" && spel.phase !== "einde") return "";
   const einde = spel.phase === "einde", r = spel.rounds[spel.rounds.length - 1];
   const knop = einde ? (ik !== null ? '<button class="btn hoofd" data-doe="nieuw">Nieuw potje</button>' : "")
-    : spel.turn === ik ? '<button class="btn hoofd" data-doe="deel">Delen</button>' : `<p class="stil">${esc(naam(spel.turn))} moet delen</p>`;
+    : wacht ? vrijHtml(ik, vrij) : spel.turn === ik ? '<button class="btn hoofd" data-doe="deel">Delen</button>' : `<p class="stil">${esc(naam(spel.turn))} moet delen</p>`;
   if (!r) return `<div class="midden"><h2>${spel.turn === ik ? "Jij bent de eerste deler" : esc(naam(spel.turn)) + " is de eerste deler"}</h2>${knop}</div>`;
   const s = score(r, spel.set), t = totalsOf(spel.rounds, spel.set), a = team(ik ?? 0), b = a === "w" ? "z" : "w";
   const wieG = [0, 2].includes(r.gaat) ? "w" : "z";
@@ -319,9 +336,10 @@ const acties = {
     LS.set("naam", n); blur();
     const p = { ["seats." + s]: { uid, n }, lastActive: nu() };
     if (ik !== null && ik !== s) p["seats." + ik] = net.WEG;
-    stoelForm = null; await net.wijzigTafel(id, p); render();
+    stoelForm = null; await net.wijzigTafel(id, p); if (ik === null) menuOpen = false; render();
   },
   async opstaan() { const s = ikZit(); stoelForm = null; blur(); await net.wijzigTafel(id, { ["seats." + s]: net.WEG, lastActive: nu() }); },
+  gaZitten(v) { menuOpen = true; vraag = null; stoelForm = +v; $("blad").hidden = true; render(); $("sNaam")?.focus(); },
   start: () => doe(s => s || nieuwPotje(instellingen(), Math.floor(Math.random() * 4))),
   nieuw() {
     vraag = null; menuOpen = false; const van = spel.potje;
