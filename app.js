@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.9";
+const APP_VERSIE = "0.10";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const OEFEN = !DEMO && new URLSearchParams(location.search).has("oefenen");   // alleen tegen robots, zonder internet
@@ -22,6 +22,8 @@ let uid, mijn = LS.get("tafels", []);
 let id = null, tafel = null, spel, hand = null, potjes = [], stops = [], stopHand = null, handVan = null;
 let scherm = "laden", bericht = null;
 let bod = null;   // afgelopen biedronde die nog even in beeld blijft: { tot, sinds, gepast, gaat, kleur, kaart }
+let deling = null;   // begin van een ronde: { ronde, sinds } zolang de kaarten binnenkomen en omdraaien
+let kleurVanaf = 0;  // moment waarop de gedraaide kleurkaart omdraait
 let gekozen = null, bezig = false, vast = 0, vorigN = null, vorigeRonde = null, stoelForm = null, menuOpen = false, qrOpen = false, vraag = null;
 
 // ---------- Hulp ----------
@@ -44,15 +46,17 @@ function vergeetTafel(tid) { mijn = mijn.filter(t => t.id !== tid); LS.set("tafe
 function zetAdres(q) { if (OEFEN) return; try { history.replaceState(null, "", location.pathname + (DEMO ? "?demo=" + DEMO + (q ? "&" + q : "") : q ? "?" + q : "")); } catch {} }
 const optie = (v, l, nuV) => `<option value="${v}"${String(v) === String(nuV) ? " selected" : ""}>${l}</option>`;
 const rood = k => k === "H" || k === "D";
-function kaartHtml(c, cls = "", tag = "span", attr = "") {
-  return `<${tag} class="kaart ${rood(c[0]) ? "rood" : ""} ${cls}" ${attr} aria-label="${kaartnaam(c)}"><i>${WAARDENAAM[c[1]]}<s>${TEKEN[c[0]]}</s></i><b>${TEKEN[c[0]]}</b></${tag}>`;
+// Draait een kaart om vanaf tijdstip t (ms). Bij opnieuw tekenen loopt de animatie door waar hij was.
+const omdraai = t => (Date.now() < t + 500 ? { cls: "draait", stijl: `--draai:${Math.round(t - Date.now())}ms`, rug: '<u class="rug"></u>' } : { cls: "", stijl: "", rug: "" });
+function kaartHtml(c, cls = "", tag = "span", attr = "", extra = "") {
+  return `<${tag} class="kaart ${rood(c[0]) ? "rood" : ""} ${cls}" ${attr} aria-label="${kaartnaam(c)}"><i>${WAARDENAAM[c[1]]}<s>${TEKEN[c[0]]}</s></i><b>${TEKEN[c[0]]}</b>${extra}</${tag}>`;
 }
 const avatar = s => `<span class="av p${s}" aria-hidden="true">${tafel.seats?.[s] ? esc(naam(s).charAt(0).toUpperCase()) : "?"}</span>`;
 
 // ---------- Tafel openen, maken, lid worden ----------
 function sluit() { stops.forEach(f => f()); stops = []; if (stopHand) stopHand(); stopHand = handVan = null; id = tafel = hand = null; spel = undefined; potjes = []; }
 function open(tid) {
-  sluit(); id = tid; scherm = "tafel"; vorigN = vorigeRonde = gekozen = stoelForm = vraag = null; menuOpen = false; vast = 0; bod = null;
+  sluit(); id = tid; scherm = "tafel"; vorigN = vorigeRonde = gekozen = stoelForm = vraag = null; menuOpen = false; vast = 0; bod = deling = null; kleurVanaf = 0;
   render();
   let poging = 0;
   const weg = e => {
@@ -87,14 +91,17 @@ function volgHand() {
   stopHand = net.volgHand(tid, s, h => { hand = h; render(); }, e => { console.warn("hand", e); setTimeout(() => { if (id === tid && handVan === s) { handVan = null; volgHand(); } }, 1500); });
 }
 // Een volle slag blijft even liggen voordat hij verdwijnt
-const BODTIJD = 2200;
+const BODTIJD = 2200, DEELTIJD = 2700;
 const gepasten = s => [0, 1, 2, 3].filter(x => (x - s.eerste + 4) % 4 < s.passes);
 function nieuweStand(oud) {
-  if (!spel) { vorigN = null; bod = null; return; }
+  if (!spel) { vorigN = null; bod = deling = null; return; }
+  if (oud?.phase === "delen" && spel.phase === "bieden") { bod = null; deling = { ronde: spel.ronde, sinds: null }; }
+  else if (deling && deling.ronde !== spel.ronde) deling = null;
   // Iedereen paste, of iemand gaat: laat zien wie wat zei voordat het spel verdergaat
   if (oud?.phase === "bieden" && oud.ronde === spel.ronde && (spel.phase === "spelen" || spel.gedraaid?.length > oud.gedraaid?.length)) {
     const gaat = spel.phase === "spelen" ? spel.gaat : null;
     bod = { sinds: Date.now(), tot: Date.now() + BODTIJD, gaat, gepast: gepasten(oud).concat(gaat === null ? oud.turn : []).filter(s => s !== gaat), kleur: spel.trump, kaart: oud.gedraaid?.[oud.gedraaid.length - 1] };
+    deling = null; kleurVanaf = bod.tot;
     setTimeout(render, BODTIJD + 20);
   } else if (bod && (oud?.ronde !== spel.ronde || spel.plays.length)) bod = null;
   const n = spel.plays.length;
@@ -157,6 +164,7 @@ function zetSkin(v) {
   if (v) document.documentElement.dataset.skin = v; else delete document.documentElement.dataset.skin;
   document.querySelector('meta[name="theme-color"]').content = SKINS[v][1];
   try { localStorage.setItem("kjo-skin", JSON.stringify(v)); } catch {}
+  new Image().src = "skins/" + (v || "laken") + "-rug.svg";   // achterkant vast ophalen, anders is hij er bij de eerste deal te laat
 }
 zetSkin(skin());
 const uiterlijk = () => `<div class="vak"><h2>Uiterlijk</h2><label class="veld">Alleen op deze telefoon<select class="txt" data-skinkeuze>${Object.entries(SKINS).map(([k, [n]]) => optie(k, n, skin())).join("")}</select></label></div>`;
@@ -238,15 +246,18 @@ function renderSpel() {
   const speelt = spel.phase === "spelen" || (houdt && n.klaar);
   if (houdt && n.klaar) { const v = totalsOf(spel.rounds.slice(0, -1), spel.set); t.w = v.w; t.z = v.z; }
   const b = Date.now() < (bod?.tot || 0) ? bod : null;
+  // De animatie start pas als je kaarten er zijn; die komen los van de stand binnen
+  if (deling && !deling.sinds && (ik === null || mijnKaarten().length)) { deling.sinds = Date.now(); kleurVanaf = deling.sinds + DEELTIJD; setTimeout(render, DEELTIJD + 20); }
+  const d = deling && (!deling.sinds || Date.now() < deling.sinds + DEELTIJD) ? deling : null;
   const ballon = s => {
-    const t = b ? (s === b.gaat ? "Ik ga!" : b.gepast.includes(s) ? "Pas" : "") : spel.phase === "bieden" && gepasten(spel).includes(s) ? "Pas" : "";
+    const t = b ? (s === b.gaat ? "Ik ga!" : b.gepast.includes(s) ? "Pas" : "") : !d && spel.phase === "bieden" && gepasten(spel).includes(s) ? "Pas" : "";
     return t && `<span class="ballon ${s === b?.gaat ? "gaat" : ""} ${b ? "weg" : ""}"${b ? ` style="animation-delay:-${Date.now() - b.sinds}ms"` : ""}>${t}</span>`;
   };
   const wij = team(basis), zij = wij === "w" ? "z" : "w";
   const rondeNr = Math.min(spel.set.rounds, spel.rounds.length + (houdt && n.klaar ? 0 : 1));
   // De deler doet er alleen toe tot er is uitgekomen
   const deler = spel.phase === "spelen" && spel.plays.length || houdt || spel.phase === "einde" ? null : spel.dealer;
-  const beurt = houdt || b || spel.phase === "einde" ? null : spel.turn;
+  const beurt = houdt || b || d || spel.phase === "einde" ? null : spel.turn;
   const live = tm => (speelt ? `<small>${n.pts[tm]}${n.roem[tm] ? " + " + n.roem[tm] : ""}</small>` : "");
 
   let h = `<div class="tafel"><button class="stand" data-doe="menu" aria-label="Stand bekijken"><span><span class="naam">${esc(koppel(wij))}</span><span class="groot">${t[wij]}${live(wij)}</span></span>` +
@@ -272,7 +283,8 @@ function renderSpel() {
     h += `<div class="midden licht weg" style="animation-delay:-${Date.now() - b.sinds}ms"><div class="gedraaid">${beeld}</div><p>${b.gaat === null ? "Iedereen past" : (b.gaat === ik ? "Jij gaat" : esc(naam(b.gaat)) + " gaat") + " op " + KLEURNAAM[b.kleur]}</p></div>`;
   }
   if (!houdt && vrij !== null && vrij !== spel.turn) h += `<button class="vrijvlag ${ik === null ? "kijker" : ""}" ${ik === null ? `data-doe="gaZitten" data-v="${vrij}"` : 'data-doe="deelLink"'}>Plaats vrij: ${ik === null ? "ga zitten" : "nodig iemand uit"}</button>`;
-  if (!houdt && !b) h += middenHtml(ik);
+  if (d) h += `<div class="midden licht rondetitel" style="animation-delay:${d.sinds ? d.sinds - Date.now() : 0}ms"><h2>Ronde ${spel.rounds.length + 1}</h2><p>${spel.dealer === ik ? "Jij deelt" : esc(naam(spel.dealer)) + " deelt"}</p></div>`;
+  if (!houdt && !b && !d) h += middenHtml(ik);
   h += "</div>";
 
   if (ik !== null) {
@@ -280,12 +292,15 @@ function renderSpel() {
     const mag = aan && spel.phase === "spelen" ? (spel.set.verzaken === "app" ? toegestaan(kaarten, n.slag, spel.trump, spel.set.variant, ik) : kaarten) : null;
     let hint = "";
     if (houdt) hint = laatste.winnaar === ik ? "Slag voor jou" : "Slag voor " + esc(naam(laatste.winnaar));
-    else if (b) hint = "";
+    else if (b || d) hint = "";
     else if (spel.turn === vrij && vrij !== null) hint = "Wachten op een speler";
     else if (spel.phase === "spelen") hint = spel.turn === ik ? (gekozen ? "Tik nog een keer om te spelen" : n.slag.length ? "Jij bent aan de beurt" : "Jij komt uit") : esc(naam(spel.turn)) + (n.slag.length ? " is aan de beurt" : " komt uit");
     const rol = [ik === deler && (hint ? "jij bent deler" : "Jij bent deler")].filter(Boolean).join(", ");
     h += `<div class="hand"><div class="hint ${beurt === ik ? "aan" : ""}" role="status">${hint}${rol ? `<span> ${hint ? "· " : ""}${rol}</span>` : ""}</div><div class="waaier">` +
-      sorteer(kaarten, spel.trump).map(c => kaartHtml(c, (mag ? (mag.includes(c) ? "kan" : "niet") : "") + (gekozen === c ? " op" : ""), "button", `data-doe="kaart" data-v="${c}"`)).join("") + "</div></div>";
+      sorteer(kaarten, spel.trump).map((c, i) => {
+        const o = d ? omdraai(d.sinds + 1100 + i * 110) : { cls: "", stijl: "", rug: "" };
+        return kaartHtml(c, (d ? "komt " + o.cls + " " : "") + (mag ? (mag.includes(c) ? "kan" : "niet") : "") + (gekozen === c ? " op" : ""), "button", `data-doe="kaart" data-v="${c}"` + (d ? ` style="--komt:${Math.round(d.sinds + i * 85 - Date.now())}ms;${o.stijl}"` : ""), o.rug);
+      }).join("") + "</div></div>";
   } else h += '<div class="hand"><div class="hint">Je kijkt mee. Zit je hier? Neem je plaats over via het menu.</div></div>';
   $("app").innerHTML = h + "</div>";
 }
@@ -306,7 +321,8 @@ function middenHtml(ik) {
   if (wacht && !(spel.phase === "delen" && spel.rounds.length)) return `<div class="midden ${spel.phase === "spelen" ? "laag" : ""}">${vrijHtml(ik, vrij)}</div>`;
   if (spel.phase === "bieden" && spel.set.troef === "draaien") {
     const c = spel.gedraaid[spel.gedraaid.length - 1], k = KLEURNAAM[c[0]], nr = spel.gedraaid.length, moet = !magPassen(spel);
-    const kop = `<div class="gedraaid">${kaartHtml(c)}</div><p class="stil">${["Eerste", "Tweede", "Derde"][nr - 1]} kleur${nr > 1 && !spel.passes ? ": iedereen paste" : ""}</p>`;
+    const o = omdraai(kleurVanaf);
+    const kop = `<div class="gedraaid">${kaartHtml(c, o.cls, "span", `style="${o.stijl}"`, o.rug)}</div><p class="stil">${["Eerste", "Tweede", "Derde"][nr - 1]} kleur${nr > 1 && !spel.passes ? ": iedereen paste" : ""}</p>`;
     if (spel.turn !== ik) return `<div class="midden licht">${kop}<p>${esc(naam(spel.turn))} ${moet ? "moet gaan op " + k : "denkt na over " + k}…</p></div>`;
     return `<div class="midden smal">${kop}<h2>${moet ? "Je moet gaan op " + k : "Ga je op " + k + "?"}</h2><div class="rij">${moet ? "" : '<button class="btn groei" data-doe="troef" data-v="">Pas</button>'}<button class="btn hoofd groei" data-doe="troef" data-v="${c[0]}">Ik ga</button></div></div>`;
   }

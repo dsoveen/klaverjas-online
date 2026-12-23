@@ -1,5 +1,8 @@
-/* Uiterlijk per telefoon. Een nieuwe skin: blok hieronder toevoegen en de naam in SKINS in app.js zetten. */
+/* Uiterlijk per telefoon. Een nieuwe skin: blok hieronder toevoegen de naam in SKINS in app.js zetten
+   en een achterkant voor de kaarten maken: <skin>-rug.svg. */
 :root { --hand: var(--laken-diep); --hand-ink: #fff; --hand-aan: var(--beurt); }
+
+.rug { background-image: url(laken-rug.svg); }   /* achterkant van de kaarten */
 
 /* ---------- Strand: windsurfen en wingfoilen ---------- */
 :root[data-skin="strand"] {
@@ -12,6 +15,7 @@
   :root[data-skin="strand"] { --bg: #0a1d27; --surface: #12303d; --sunk: #08161e; --fg: #f3ead7; --muted: #a9b8b6; --line: #24485a;
     --felt: #35b3bd; --felt-ink: #04202a; --felt-soft: #134650; --red: #ff9179; --red-soft: #4a2018; --gold: #ffd23f; --gold-soft: #473a10; }
 }
+[data-skin="strand"] .rug { background-image: url(strand-rug.svg); }
 [data-skin="strand"] .tafel { background: #0b7f93 url(strand-zee.svg) center / 100% 100% no-repeat; }
 [data-skin="strand"] .laken { max-width: none; }
 [data-skin="strand"] .laken::before, [data-skin="strand"] .laken::after { content: ""; position: absolute; top: 16%; width: min(28vw, 23vh, 160px); aspect-ratio: 1; background: center / contain no-repeat; }
