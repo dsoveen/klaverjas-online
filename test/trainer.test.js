@@ -50,8 +50,8 @@ test("trainer: wat de uitleg over de slag belooft, klopt voor het team", () => {
     const { s, log } = ronde({ variant }, g % 4), n = naspelen(s);
     for (const [st, h, v] of log) {
       if (st.phase !== "spelen") continue;
-      const nr = st.plays.length >> 2, wij = team(n.slagen[nr].winnaar) === "w", t = uitlegKaart(st, h, 0, v, naam), over = /neemt de slag over/.test(t);
-      assert.ok(!/voor jou\b|kunt deze slag niet winnen|undefined/.test(t), t);
+      const nr = st.plays.length >> 2, wij = team(n.slagen[nr].winnaar) === "w", t = uitlegKaart(st, h, 0, v, naam), over = /jij gaat eroverheen/.test(t);
+      assert.ok(!/voor jou\b|lig(t|gen) (nu |hiermee )?voor|lag al voor|kunt deze slag niet winnen|undefined/.test(t), t);
       if (/zeker voor jullie|niet meer overheen|slag is voor (jullie|Piet)/.test(t)) { tel.zeker++; assert.ok(wij, t); }
       if (/Deze slag is voor de tegenpartij/.test(t)) { tel.zij++; assert.ok(!wij, t); }
       if (/Piet moet/.test(t)) { tel.maat++; assert.equal(st.plays.length % 4, 1, t); }

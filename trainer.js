@@ -200,13 +200,13 @@ export function uitlegKaart(spel, hand, ik, c, naam) {
     if (eigen && !wint) {
       if (roem) zinnen.push(`De slag is voor ${maat}, en met deze kaart erbij levert hij jullie ${roem} roem op.`);
       else if (laatste) zinnen.push(`De slag is voor ${maat}. ${p ? `Geef er punten bij: deze is ${p} waard.` : "Je bewaart je andere kaarten voor later."}`);
-      else if (veilig(top)) zinnen.push(`${maat} ligt voor en de tegenpartij kan er niet meer overheen. ${p >= 10 ? `Geef er dus punten bij: deze is ${p} waard.` : "Je bewaart je sterkere kaarten."}`);
-      else zinnen.push(`${maat} ligt voor, maar ${en(over(top).map(naam))} kan er nog overheen. ${p >= 10 ? "Toch loont het gemiddeld om hier punten te geven." : "Geef daarom nog niet te veel punten weg."}`);
+      else if (veilig(top)) zinnen.push(`${maat} heeft nu de hoogste kaart en de tegenpartij kan er niet meer overheen. ${p >= 10 ? `Geef er dus punten bij: deze is ${p} waard.` : "Je bewaart je sterkere kaarten."}`);
+      else zinnen.push(`${maat} heeft nu de hoogste kaart, maar ${en(over(top).map(naam))} kan er nog overheen. ${p >= 10 ? "Toch loont het gemiddeld om hier punten te geven." : "Geef daarom nog niet te veel punten weg."}`);
     } else if (wint) {
-      if (eigen) zinnen.push(`${maat} lag al voor; jij neemt de slag over.`);
+      if (eigen) zinnen.push(`${maat} had de hoogste kaart, jij gaat eroverheen.`);
       if (laatste) zinnen.push(`Je speelt als laatste, dus de slag is zeker voor jullie: ${pot} punten.`);
       else if (veilig(c)) zinnen.push("De tegenpartij kan hier niet meer overheen, dus de slag is voor jullie.");
-      else zinnen.push(c[0] === T && g !== T ? `Jullie liggen nu voor. Alleen met een hogere troef kan ${en(over(c).map(naam))} er nog overheen.` : `Jullie liggen hiermee voor. Het is niet zeker: ${en(over(c).map(naam))} kan er nog overheen.`);
+      else zinnen.push(c[0] === T && g !== T ? `Jij hebt nu de hoogste kaart. Alleen met een hogere troef kan ${en(over(c).map(naam))} er nog overheen.` : `Jij hebt nu de hoogste kaart. Het is niet zeker: ${en(over(c).map(naam))} kan er nog overheen.`);
     } else {
       const kon = mag.some(k => verslaat(k, top, g, T));
       const hoopMaat = maatNog && kanOver(m, top);
