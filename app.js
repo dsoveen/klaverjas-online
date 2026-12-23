@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.12";
+const APP_VERSIE = "0.13";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const OEFEN = !DEMO && new URLSearchParams(location.search).has("oefenen");   // alleen tegen robots, zonder internet
@@ -204,7 +204,7 @@ function terugHtml() {
   const wat = x => (x.soort === "bod" ? bodTekst(x.gedaan) : kaartKort(x.gedaan)), beter = x => (x.soort === "bod" ? bodTekst(x.a.beste) : kaartKort(x.a.beste));
   const waarom = x => esc(x.soort === "bod" ? tr.uitlegBod(x.stand, x.hand, x.a) : tr.uitlegKaart(x.stand, x.hand, ik, x.a.beste, naam));
   let h = kop + nav + `<p>${gaat}</p><div class="vak"><h2>${echt.length - fout.length} van je ${echt.length} keuzes waren goed</h2>` +
-    (erg ? `<p>Hier viel het meest te winnen: ${erg.soort === "bod" ? "bij het bieden" : "slag " + (erg.slag + 1)}. ${erg.oordeel === "verzaakt" ? "Die kaart mocht niet." : `Beter was ${beter(erg)}, gemiddeld ${erg.verlies} punten meer.`}</p>` : "<p>Netjes gespeeld, hier viel weinig te verbeteren.</p>") +
+    (erg ? `<p>Hier viel het meest te winnen: ${erg.soort === "bod" ? "bij het bieden" : "slag " + (erg.slag + 1)}. ${erg.oordeel === "verzaakt" ? "Die kaart mocht niet." : `Beter was ${beter(erg)}, dat scheelt jullie gemiddeld ${erg.verlies} punten.`}</p>` : "<p>Netjes gespeeld, hier viel weinig te verbeteren.</p>") +
     '<p class="stil">Beoordeeld met wat je op dat moment kon weten, niet met de kaarten die de anderen echt hadden. Een goede keuze kan dus toch pech opleveren.</p></div>';
   h += lijst.map(x => {
     const tag = x.a?.gedwongen && x.oordeel === "goed" ? '<span class="tag vrij">geen keus</span>' : `<span class="tag o-${x.oordeel}">${OORDEEL[x.oordeel]}</span>`;
@@ -213,7 +213,7 @@ function terugHtml() {
     else { const g = n.slagen[x.slag]; b = `<h3>Slag ${x.slag + 1}</h3>${tag}</div><div class="klein">${g.kaarten.map(y => `<figure class="${y.seat === g.winnaar ? "wint" : ""}">${kaartHtml(y.card)}<figcaption>${y.seat === ik ? "<b>Jij</b>" : esc(naam(y.seat))}</figcaption></figure>`).join("")}</div>`; }
     let uitleg = "";
     if (x.oordeel === "verzaakt") uitleg = "<p>Deze kaart mocht je niet spelen.</p>";
-    else if (x.a && x.oordeel !== "goed") uitleg = `<p><b>Beter: ${beter(x)}</b>, gemiddeld ${x.verlies} punten meer.</p><p>${waarom(x)}</p>`;
+    else if (x.a && x.oordeel !== "goed") uitleg = `<p><b>Beter: ${beter(x)}</b>, dat scheelt jullie gemiddeld ${x.verlies} punten.</p><p>${waarom(x)}</p>`;
     else if (x.a && !x.a.gedwongen) uitleg = `<details><summary>Waarom?</summary><p>${x.gedaan === x.a.beste ? "" : `Jouw keuze was ongeveer even goed als ${beter(x)}. `}${waarom(x)}</p></details>`;
     return `<div class="vak beurtvak"><div class="rij kopje">${b}${uitleg}</div>`;
   }).join("");
@@ -221,7 +221,7 @@ function terugHtml() {
   return h + `<div class="vak"><h2>Zo zaten de kaarten</h2>${[0, 1, 2, 3].map(q => `<div><h3>${esc(naam(q))}</h3><div class="kkrij">${sorteer(hand(q), s.trump).map(kaartKort).join(" ")}</div></div>`).join("")}</div><button class="btn hoofd" data-doe="terugDicht">Sluiten</button>`;
 }
 const trainKeuze = () => (tr ? `<div class="vak"><h2>Trainen</h2><label class="veld">Tips tijdens het spelen<select class="txt" data-train="tips">${Object.entries(TIPS).map(([v, l]) => optie(v, l, tipStand())).join("")}</select></label>` +
-  `<label class="veld">Evaluatie na elke ronde<select class="txt" data-train="evaluatie">${optie("1", "Aan", evalAan() ? "1" : "")}${optie("", "Uit", evalAan() ? "1" : "")}</select></label><p class="stil">Een tip gebruikt alleen wat jij ook kunt weten: je eigen kaarten en wat er is gespeeld.</p></div>` : "");
+  `<label class="veld">Evaluatie na elke ronde<select class="txt" data-train="evaluatie">${optie("1", "Aan", evalAan() ? "1" : "")}${optie("", "Uit", evalAan() ? "1" : "")}</select></label><p class="stil">Een tip gebruikt alleen wat jij ook kunt weten: je eigen kaarten en wat er is gespeeld. Het gaat om wat voor jullie als team het best is.</p></div>` : "");
 
 // ---------- Spiekbriefje ----------
 function spiekHtml() {

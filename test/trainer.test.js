@@ -44,4 +44,21 @@ test("trainer: uitleg noemt roem als reden", () => {
   assert.match(uitlegKaart(stand(["DJ"]), ["DA", "DT", "S9", "S8", "HT", "H8", "H7", "C8"], 0, "DA", naam), /ruiten 10 .*roem/);
   assert.match(uitlegKaart({ ...stand(["S8", "ST", "SJ"]), eerste: 1 }, ["SA", "S9", "H7", "H8", "C7", "C8", "CK", "HK"], 0, "S9", naam), /Piet|roem/);
 });
+test("trainer: wat de uitleg over de slag belooft, klopt voor het team", () => {
+  const tel = { zeker: 0, zij: 0, maat: 0 };
+  for (const variant of ["rotterdams", "amsterdams"]) for (let g = 0; g < 700; g++) {
+    const { s, log } = ronde({ variant }, g % 4), n = naspelen(s);
+    for (const [st, h, v] of log) {
+      if (st.phase !== "spelen") continue;
+      const nr = st.plays.length >> 2, wij = team(n.slagen[nr].winnaar) === "w", t = uitlegKaart(st, h, 0, v, naam), over = /neemt de slag over/.test(t);
+      assert.ok(!/voor jou\b|kunt deze slag niet winnen|undefined/.test(t), t);
+      if (/zeker voor jullie|niet meer overheen|slag is voor (jullie|Piet)/.test(t)) { tel.zeker++; assert.ok(wij, t); }
+      if (/Deze slag is voor de tegenpartij/.test(t)) { tel.zij++; assert.ok(!wij, t); }
+      if (/Piet moet/.test(t)) { tel.maat++; assert.equal(st.plays.length % 4, 1, t); }
+      if (over) assert.ok(st.plays.length % 4 >= 2);
+      const o = onthoud(st, h, 0, naam); assert.ok(!/undefined/.test(o), o);
+    }
+  }
+  assert.ok(tel.zeker > 100 && tel.zij > 100 && tel.maat > 20, JSON.stringify(tel));
+});
 export { ronde };
