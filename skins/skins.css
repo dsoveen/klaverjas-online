@@ -24,7 +24,7 @@
 [data-skin="strand"] .hand { position: relative; background: linear-gradient(#ecd6a8, #dfc48d); }
 [data-skin="strand"] .hand::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 34px; margin-bottom: -1px; background: url(strand-branding.svg) center / 100% 100% no-repeat; }
 [data-skin="strand"] .laken > * { z-index: 1; } [data-skin="strand"] .laken > .midden { z-index: 5; }
-[data-skin="strand"] .vorige, [data-skin="strand"] .vrijvlag { bottom: 38px; } [data-skin="strand"] .roemvlag { bottom: 36px; z-index: 4; } [data-skin="strand"] .laken > .mijnballon { bottom: 44px; z-index: 6; }
+[data-skin="strand"] .tipknop, [data-skin="strand"] .vorige, [data-skin="strand"] .vrijvlag { bottom: 38px; } [data-skin="strand"] .roemvlag { bottom: 36px; z-index: 4; } [data-skin="strand"] .laken > .mijnballon { bottom: 44px; z-index: 6; } [data-skin="strand"] .laken > .tip { z-index: 7; }
 [data-skin="strand"] .wie .nm { text-shadow: 0 1px 3px rgba(4,40,55,.6); }
 [data-skin="strand"] .zaal { background: var(--laken) url(strand-zee.svg) center / cover; }
 @media (max-height: 480px) { [data-skin="strand"] .laken::before, [data-skin="strand"] .laken::after { display: none; } }

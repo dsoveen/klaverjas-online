@@ -12,12 +12,15 @@ export function kiest(spel, hand) {
   return magPassen(spel) && sterkte(hand, beste) < 5 ? null : beste;
 }
 
-export function kiestKaart(spel, seat, alleMijn) {
-  const T = spel.trump, n = naspelen(spel), hand = alleMijn.filter(c => !spel.plays.includes(c));
-  const mag = toegestaan(hand, n.slag, T, spel.set.variant, seat);
+const ALLE = alleKaarten();
+export const kiestKaart = (spel, seat, alleMijn) => kiesUit(spel, naspelen(spel).slag, seat, alleMijn.filter(c => !spel.plays.includes(c)), new Set(spel.plays));
+// Los van de spelstand, zodat de trainer er snel veel potjes mee kan naspelen. weg: alle gespeelde kaarten
+export function kiesUit(spel, slag, seat, hand, weg) {
+  const T = spel.trump, n = { slag };
+  const mag = toegestaan(hand, slag, T, spel.set.variant, seat);
   if (mag.length === 1) return mag[0];
   const p = c => punten(c, T), laag = l => l.slice().sort((a, b) => p(a) - p(b) || (a[0] === T) - (b[0] === T))[0], hoog = l => l.slice().sort((a, b) => p(b) - p(a))[0];
-  const elders = alleKaarten().filter(c => !spel.plays.includes(c) && !hand.includes(c));   // nog bij de anderen
+  const elders = ALLE.filter(c => !weg.has(c) && !hand.includes(c));   // nog bij de anderen
   const vast = c => !elders.some(e => e[0] === c[0] && verslaat(e, c, c[0], T));            // hoogste die er nog is in die kleur
 
   if (!n.slag.length) {

@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_SETTINGS, score } from "../telling.js";
+import { nieuwPotje, deel, kiesTroef, speelKaart } from "../spel.js";
+import { naspelen, toegestaan, team } from "../kaarten.js";
+import { kiest, kiestKaart } from "../robot.js";
+import { adviesNu, uitgesloten, keuzesVan, oordeel, uitlegBod, uitlegKaart, onthoud, opties } from "../trainer.js";
+const naam = s => ["Jij", "Anouk", "Piet", "Marieke"][s];
+function ronde(set, deler, kies0) {
+  const d = deel(nieuwPotje({ ...DEFAULT_SETTINGS, ...set }, deler), deler), log = []; let s = d.spel;
+  const rest = p => d.handen[p].cards.filter(c => !s.plays.includes(c));
+  while (s.phase === "bieden") { const p = s.turn, v = p === 0 && kies0 ? kies0(s, rest(0)) : kiest(s, d.handen[p].cards); if (p === 0) log.push([s, rest(0), v]); s = kiesTroef(s, p, v); }
+  while (s.phase === "spelen") { const p = s.turn, v = p === 0 && kies0 ? kies0(s, rest(0)) : kiestKaart(s, p, d.handen[p].cards); if (p === 0) log.push([s, rest(0), v]); s = speelKaart(s, p, v, d.handen[p].cards); }
+  return { s, d, log };
+}
+for (const variant of ["rotterdams", "amsterdams"]) for (const troef of ["draaien", "passen", "verplicht"])
+  test(`trainer: afleidingen, terugkijken en uitleg kloppen (${variant}, ${troef})`, () => {
+    for (let g = 0; g < 150; g++) {
+      const { s, d, log } = ronde({ variant, troef }, g % 4);
+      for (let n = 0; n < 32; n++) {   // nooit een kaart uitsluiten die iemand echt heeft
+        const st = { ...s, phase: "spelen", plays: s.plays.slice(0, n) }, uit = uitgesloten(st);
+        d.handen.forEach((h, p) => h.cards.forEach(c => { if (!st.plays.includes(c)) assert.ok(!uit[p].has(c), `${c} bij ${p}`); }));
+      }
+      const k = keuzesVan(s, 0); assert.equal(k.length, log.length);
+      k.forEach((x, i) => {
+        const [st, h, v] = log[i];
+        assert.equal(x.gedaan, v); assert.deepEqual(x.hand.slice().sort(), h.slice().sort());
+        for (const f of ["phase", "turn", "eerste", "trump", "gaat", "passes", "plays", "gedraaid"]) assert.deepEqual(x.stand[f], st[f], f);
+        if (g < 8) {
+          const a = adviesNu(st, h, 0, 6), b = adviesNu(x.stand, x.hand, 0, 6);
+          assert.equal(a.beste, b.beste); assert.ok(opties(st, h, 0).includes(a.beste)); assert.equal(oordeel(x, { ...a, keuzes: a.keuzes }).oordeel !== undefined, true);
+          const t = st.phase === "bieden" ? uitlegBod(st, h, a) : uitlegKaart(st, h, 0, a.beste, naam) + " " + onthoud(st, h, 0, naam);
+          assert.ok(t.length > 10 && !/undefined|NaN|null/.test(t), t);
+        }
+      });
+    }
+  });
+test("trainer: het advies kijkt niet in andermans kaarten", () => {
+  const { log } = ronde({}, 0);
+  for (const [st, h] of log) assert.deepEqual(adviesNu(st, h, 0, 5), adviesNu(JSON.parse(JSON.stringify(st)), h.slice(), 0, 5));
+});
+test("trainer: uitleg noemt roem als reden", () => {
+  const set = { ...DEFAULT_SETTINGS }, stand = plays => ({ ronde: "x", phase: "spelen", trump: "D", gaat: 3, eerste: 3, turn: 0, passes: 2, gedraaid: ["D3"], plays, rounds: [], set });
+  assert.match(uitlegKaart(stand(["DJ"]), ["DA", "DT", "S9", "S8", "HT", "H8", "H7", "C8"], 0, "DA", naam), /ruiten 10 .*roem/);
+  assert.match(uitlegKaart({ ...stand(["S8", "ST", "SJ"]), eerste: 1 }, ["SA", "S9", "H7", "H8", "C7", "C8", "CK", "HK"], 0, "S9", naam), /Piet|roem/);
+});
+export { ronde };
