@@ -1,0 +1,26 @@
+/* Uiterlijk per telefoon. Een nieuwe skin: blok hieronder toevoegen en de naam in SKINS in app.js zetten. */
+:root { --hand: var(--laken-diep); --hand-ink: #fff; --hand-aan: var(--beurt); }
+
+/* ---------- Strand: windsurfen en wingfoilen ---------- */
+:root[data-skin="strand"] {
+  --bg: #f8f0df; --surface: #fffdf7; --sunk: #f1e5cb; --fg: #12303d; --muted: #61604f; --line: #e2d2b0;
+  --felt: #0b6f86; --felt-ink: #fff; --felt-soft: #cdebea; --red: #c23b22; --red-soft: #fbdcd2; --gold: #8a5a00; --gold-soft: #ffe9a8;
+  --s0: #d9482b; --s1: #6a4be0; --s2: #b8620a; --s3: #0a6c5b;
+  --laken: #0b7f93; --laken-diep: #07485f; --beurt: #ffd23f; --hand: #ecd6a8; --hand-ink: #12303d; --hand-aan: #a8280f;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="strand"] { --bg: #0a1d27; --surface: #12303d; --sunk: #08161e; --fg: #f3ead7; --muted: #a9b8b6; --line: #24485a;
+    --felt: #35b3bd; --felt-ink: #04202a; --felt-soft: #134650; --red: #ff9179; --red-soft: #4a2018; --gold: #ffd23f; --gold-soft: #473a10; }
+}
+[data-skin="strand"] .tafel { background: #0b7f93 url(strand-zee.svg) center / 100% 100% no-repeat; }
+[data-skin="strand"] .laken { max-width: none; }
+[data-skin="strand"] .laken::before, [data-skin="strand"] .laken::after { content: ""; position: absolute; top: 16%; width: min(24vw, 21vh, 130px); aspect-ratio: 120 / 130; background: center / contain no-repeat; }
+[data-skin="strand"] .laken::before { left: 5%; background-image: url(strand-windsurf.svg); }
+[data-skin="strand"] .laken::after { right: 5%; top: 15%; background-image: url(strand-wing.svg); }
+[data-skin="strand"] .hand { position: relative; background: linear-gradient(#ecd6a8, #dfc48d); }
+[data-skin="strand"] .hand::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 34px; margin-bottom: -1px; background: url(strand-branding.svg) center / 100% 100% no-repeat; }
+[data-skin="strand"] .laken > * { z-index: 1; } [data-skin="strand"] .laken > .midden { z-index: 5; }
+[data-skin="strand"] .vorige, [data-skin="strand"] .vrijvlag { bottom: 38px; } [data-skin="strand"] .roemvlag { bottom: 36px; z-index: 4; }
+[data-skin="strand"] .wie .nm { text-shadow: 0 1px 3px rgba(4,40,55,.6); }
+[data-skin="strand"] .zaal { background: var(--laken) url(strand-zee.svg) center / cover; }
+@media (max-height: 480px) { [data-skin="strand"] .laken::before, [data-skin="strand"] .laken::after { display: none; } }

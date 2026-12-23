@@ -90,8 +90,8 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .troeven button { background: var(--kaart); color: var(--kaart-zwart); border: 1px solid var(--line); border-radius: 12px; min-height: 60px; font: 34px/1 system-ui, sans-serif; } .troeven .rood { color: var(--kaart-rood); }
 .uitslag { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 16px; text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; } .uitslag > :nth-child(3n+1) { text-align: left; color: var(--muted); }
 .uitslag b { font-size: 13px; } .uitslag .tel { font: 700 24px/1.1 var(--f-num); color: var(--fg) !important; }
-.hand { flex: none; background: var(--laken-diep); padding: 0 8px calc(10px + env(safe-area-inset-bottom)); }
-.hint { text-align: center; font-size: 14px; font-weight: 600; min-height: 34px; padding: 7px 0; } .hint.aan { color: var(--beurt); }
+.hand { flex: none; background: var(--hand); color: var(--hand-ink); padding: 0 8px calc(10px + env(safe-area-inset-bottom)); }
+.hint { text-align: center; font-size: 14px; font-weight: 600; min-height: 34px; padding: 7px 0; } .hint.aan { color: var(--hand-aan); } .hint span { font-weight: 400; opacity: .85; color: var(--hand-ink); }
 .waaier { display: flex; justify-content: center; padding-top: 14px; --k: clamp(58px, 17.5vw, 88px); min-height: calc(var(--k) * 1.45 + 14px); }
 .waaier .kaart { --b: var(--k); transition: transform .12s, filter .12s; }
 .waaier .kaart + .kaart { margin-left: calc((min(100vw, 640px) - 16px - var(--k)) / 7 - var(--k)); }

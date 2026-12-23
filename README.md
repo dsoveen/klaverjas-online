@@ -24,6 +24,7 @@ Zusje van [klaverjas-score](https://github.com/dsoveen/klaverjas-score): de tell
 | `telling.js` | Nat, pit, roem en verzaken (uit de scoreapp) |
 | `spel.js` | Verloop: delen, troef kiezen, spelen, verzaken melden |
 | `app.js`, `stijl.css`, `index.html` | Het scherm |
+| `skins/` | Uiterlijk per telefoon; een skin toevoegen staat bovenin `skins.css` |
 | `net-firebase.js`, `config.js` | Verbinding met Firebase |
 | `robot.js`, `net-oefen.js` | Oefenen tegen drie robots |
 | `net-lokaal.js`, `test/vier.html` | Testen zonder Firebase |

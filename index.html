@@ -16,6 +16,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="stijl.css">
+<link rel="stylesheet" href="skins/skins.css">
+<script>
+  // Uiterlijk toepassen vóór het tekenen, zodat er niets knippert
+  try { var skin = JSON.parse(localStorage.getItem("kjo-skin") || '""'); if (skin) document.documentElement.dataset.skin = skin; } catch (e) {}
+</script>
 </head>
 <body>
 <main id="app"><div class="pagina"><p class="stil">Klaverjas online laden…</p></div></main>

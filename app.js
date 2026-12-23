@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.6";
+const APP_VERSIE = "0.7";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const OEFEN = !DEMO && new URLSearchParams(location.search).has("oefenen");   // alleen tegen robots, zonder internet
@@ -140,6 +140,18 @@ function tikKaart(c) {
 }
 const mijnKaarten = () => (hand && spel && hand.ronde === spel.ronde ? hand.cards.filter(c => !spel.plays.includes(c)) : []);
 
+// ---------- Uiterlijk (alleen deze telefoon) ----------
+const SKINS = { "": ["Groen laken", "#15543a"], strand: ["Strand", "#07485f"] };
+const skin = () => document.documentElement.dataset.skin || "";
+function zetSkin(v) {
+  if (!SKINS[v]) v = "";
+  if (v) document.documentElement.dataset.skin = v; else delete document.documentElement.dataset.skin;
+  document.querySelector('meta[name="theme-color"]').content = SKINS[v][1];
+  try { localStorage.setItem("kjo-skin", JSON.stringify(v)); } catch {}
+}
+zetSkin(skin());
+const uiterlijk = () => `<div class="vak"><h2>Uiterlijk</h2><label class="veld">Alleen op deze telefoon<select class="txt" data-skinkeuze>${Object.entries(SKINS).map(([k, [n]]) => optie(k, n, skin())).join("")}</select></label></div>`;
+
 // ---------- Schermen ----------
 function render() {
   if (scherm === "tafel" && tafel && spel !== undefined && spel) renderSpel();
@@ -155,7 +167,7 @@ function begin() {
     `<div class="vak"><h2>Even oefenen?</h2><p class="stil">Speel in je eentje een potje met drie robots.</p><button class="btn" data-doe="oefen">Oefenen met robots</button></div>` +
     `<div class="vak"><h2>Nieuwe tafel</h2><label class="veld">Naam van de tafel<input class="txt" id="nNaam" maxlength="30" autocomplete="off"></label><button class="btn hoofd" data-doe="maak">Tafel maken</button></div>` +
     `<div class="vak"><h2>Uitgenodigd?</h2><p class="stil">Open de link die je kreeg, of plak hem hier.</p><div class="rij"><input class="txt groei" id="nLink" aria-label="Uitnodigingslink" autocomplete="off"><button class="btn" data-doe="plak">Aanschuiven</button></div></div>` +
-    `<p class="stil">Versie ${APP_VERSIE}</p>`;
+    uiterlijk() + `<p class="stil">Versie ${APP_VERSIE}</p>`;
 }
 function uitnodiging() {
   if (OEFEN) return "";
@@ -197,7 +209,7 @@ function lobby() {
   const vol = [0, 1, 2, 3].every(s => tafel.seats?.[s]), over = 4 - [0, 1, 2, 3].filter(s => tafel.seats?.[s]).length;
   return `<div class="rij"><h1 class="groei">${esc(tafel.name)}</h1><button class="btn" data-doe="begin">${OEFEN ? "Stoppen" : "Tafels"}</button></div>` +
     (OEFEN ? "<p>Je speelt samen met Piet tegen Anouk en Marieke. Dat zijn robots. Tik op een kaart om hem te kiezen en nog een keer om hem te spelen.</p>" : "") + stoelen(false) +
-    (vol ? (ikZit() !== null ? '<button class="btn hoofd" data-doe="start">Potje beginnen</button>' : '<p>De tafel is vol. Je kijkt mee.</p>') : `<p class="stil">Nog ${over} ${over === 1 ? "speler" : "spelers"} nodig.${ikZit() === null ? " Tik op een lege plaats om te gaan zitten." : ""}</p>` + uitnodiging()) + regels(false) + beheer();
+    (vol ? (ikZit() !== null ? '<button class="btn hoofd" data-doe="start">Potje beginnen</button>' : '<p>De tafel is vol. Je kijkt mee.</p>') : `<p class="stil">Nog ${over} ${over === 1 ? "speler" : "spelers"} nodig.${ikZit() === null ? " Tik op een lege plaats om te gaan zitten." : ""}</p>` + uitnodiging()) + regels(false) + uiterlijk() + beheer();
 }
 function beheer() {
   let h = "";
@@ -253,7 +265,7 @@ function renderSpel() {
     else if (spel.turn === vrij && vrij !== null) hint = "Wachten op een speler";
     else if (spel.phase === "spelen") hint = spel.turn === ik ? (gekozen ? "Tik nog een keer om te spelen" : n.slag.length ? "Jij bent aan de beurt" : "Jij komt uit") : esc(naam(spel.turn)) + (n.slag.length ? " is aan de beurt" : " komt uit");
     const rol = [heeftGepast(ik) && (hint ? "jij past" : "Jij past"), ik === deler && (hint ? "jij bent deler" : "Jij bent deler")].filter(Boolean).join(", ");
-    h += `<div class="hand"><div class="hint ${beurt === ik ? "aan" : ""}" role="status">${hint}${rol ? `<span style="font-weight:400;opacity:.8;color:#fff"> ${hint ? "· " : ""}${rol}</span>` : ""}</div><div class="waaier">` +
+    h += `<div class="hand"><div class="hint ${beurt === ik ? "aan" : ""}" role="status">${hint}${rol ? `<span> ${hint ? "· " : ""}${rol}</span>` : ""}</div><div class="waaier">` +
       sorteer(kaarten, spel.trump).map(c => kaartHtml(c, (mag ? (mag.includes(c) ? "kan" : "niet") : "") + (gekozen === c ? " op" : ""), "button", `data-doe="kaart" data-v="${c}"`)).join("") + "</div></div>";
   } else h += '<div class="hand"><div class="hint">Je kijkt mee. Zit je hier? Neem je plaats over via het menu.</div></div>';
   $("app").innerHTML = h + "</div>";
@@ -314,7 +326,7 @@ function renderMenu() {
       `<tr><td><b>Totaal</b></td><td><b>${t.w}</b></td><td><b>${t.z}</b></td></tr></table></div>`;
   }
   if (potjes.length) h += `<div class="vak"><h2>Alle potjes</h2><table>${potjes.slice().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 30).map(p => `<tr><td>${new Date(p.at).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}</td><td>${esc(p.names.w)} – ${esc(p.names.z)}</td><td><b>${p.score.w} – ${p.score.z}</b></td></tr>`).join("")}</table></div>`;
-  h += stoelen(true) + uitnodiging() + regels(true) + beheer() + '<button class="btn" data-doe="begin">' + (OEFEN ? "Stoppen met oefenen" : "Naar mijn tafels") + "</button>" + `<p class="stil">Versie ${APP_VERSIE}</p></div>`;
+  h += stoelen(true) + uitnodiging() + regels(true) + uiterlijk() + beheer() + '<button class="btn" data-doe="begin">' + (OEFEN ? "Stoppen met oefenen" : "Naar mijn tafels") + "</button>" + `<p class="stil">Versie ${APP_VERSIE}</p></div>`;
   el.innerHTML = h; el.hidden = false; el.scrollTop = pos;
 }
 
@@ -373,6 +385,7 @@ document.addEventListener("click", async e => {
   try { await acties[b.dataset.doe](b.dataset.v); } catch (x) { mislukt(x); }
 });
 document.addEventListener("change", e => {
+  if (e.target.matches?.("[data-skinkeuze]")) { zetSkin(e.target.value); e.target.blur(); toast(skin() === "strand" ? "Zeilen op, de wind staat goed!" : "Terug op het groene laken."); return; }
   const k = e.target.dataset?.set; if (!k) return;
   const v = k === "rounds" || k === "boeren" ? +e.target.value : e.target.value;
   e.target.blur();
