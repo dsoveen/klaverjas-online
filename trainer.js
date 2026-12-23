@@ -56,7 +56,7 @@ export function kennis(spel, hand, ik, niveau = 6) {
   const weet = c => niv === 6 || (c[0] === T ? niv >= 3 : niv >= 5 && (c[1] === "A" || c[1] === "T"));
   const zeker = echt.filter(weet), aantal = niv >= 2 ? troeven.length : null;
   const misschien = kan.filter(c => !weet(c) && !(c[0] === T && aantal === 0));
-  const vol = uitgesloten(spel), uit = niv === 6 ? vol : vol.map(u => new Set(niv >= 4 && troeven.length && troeven.every(c => u.has(c)) ? ALLE.filter(c => c[0] === T) : []));
+  const vol = uitgesloten(spel), uit = niv === 6 ? vol : vol.map((u, s) => new Set(niv >= 4 && s !== ik && troeven.length && troeven.every(c => u.has(c)) ? ALLE.filter(c => c[0] === T) : []));
   return { niv, n, uit, zeker, misschien, elders: zeker.concat(misschien), aantal, totaal: echt.length };
 }
 

@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.15";
+const APP_VERSIE = "0.16";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const OEFEN = !DEMO && new URLSearchParams(location.search).has("oefenen");   // alleen tegen robots, zonder internet
@@ -205,12 +205,12 @@ function terugHtml() {
   const wat = x => (x.soort === "bod" ? bodTekst(x.gedaan) : kaartKort(x.gedaan)), beter = x => (x.soort === "bod" ? bodTekst(x.a.beste) : kaartKort(x.a.beste));
   const waarom = x => esc(x.soort === "bod" ? tr.uitlegBod(x.stand, x.hand, x.a) : tr.uitlegKaart(x.stand, x.hand, ik, x.a.beste, naam, niveau()));
   let h = kop + nav + `<p>${gaat}</p><div class="vak"><h2>${echt.length - fout.length} van je ${echt.length} keuzes waren goed</h2>` +
-    (erg ? `<p>Hier viel het meest te winnen: ${erg.soort === "bod" ? "bij het bieden" : "slag " + (erg.slag + 1)}. ${erg.oordeel === "verzaakt" ? "Die kaart mocht niet." : `Beter was ${beter(erg)}, dat scheelt jullie gemiddeld ${erg.verlies} punten.`}</p>` : "<p>Netjes gespeeld, hier viel weinig te verbeteren.</p>") +
+    (erg ? `<p>Hier viel het meest te winnen: ${erg.soort === "bod" ? "bij het gaan of passen" : "slag " + (erg.slag + 1)}. ${erg.oordeel === "verzaakt" ? "Die kaart mocht niet." : `Beter was ${beter(erg)}, dat scheelt jullie gemiddeld ${erg.verlies} punten.`}</p>` : "<p>Netjes gespeeld, hier viel weinig te verbeteren.</p>") +
     `<p class="stil">Beoordeeld op niveau ${niveau()} (${tr.NIVEAUS[niveau()].toLowerCase()}), niet op de kaarten die de anderen echt hadden. Een goede keuze kan dus toch pech opleveren.</p></div>`;
   h += lijst.map(x => {
     const tag = x.a?.gedwongen && x.oordeel === "goed" ? '<span class="tag vrij">geen keus</span>' : `<span class="tag o-${x.oordeel}">${OORDEEL[x.oordeel]}</span>`;
     let b;
-    if (x.soort === "bod") { const c = x.stand.gedraaid.at(-1); b = `<h3>Bieden${c ? " op " + KLEURNAAM[c[0]] : ""}</h3>${tag}</div><p>Jij koos: ${wat(x)}.</p><div class="kkrij">${sorteer(x.hand, x.gedaan || c?.[0]).map(kaartKort).join(" ")}</div>`; }
+    if (x.soort === "bod") { const c = x.stand.gedraaid.at(-1); b = `<h3>Gaan of passen${c ? ": " + KLEURNAAM[c[0]] : ""}</h3>${tag}</div><p>Jij koos: ${wat(x)}.</p><div class="kkrij">${sorteer(x.hand, x.gedaan || c?.[0]).map(kaartKort).join(" ")}</div>`; }
     else { const g = n.slagen[x.slag]; b = `<h3>Slag ${x.slag + 1}</h3>${tag}</div><div class="klein">${g.kaarten.map(y => `<figure class="${y.seat === g.winnaar ? "wint" : ""}">${kaartHtml(y.card)}<figcaption>${y.seat === ik ? "<b>Jij</b>" : esc(naam(y.seat))}</figcaption></figure>`).join("")}</div>`; }
     let uitleg = "";
     if (x.oordeel === "verzaakt") uitleg = "<p>Deze kaart mocht je niet spelen.</p>";
