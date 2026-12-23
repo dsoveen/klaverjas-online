@@ -3,16 +3,17 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.5";
+const APP_VERSIE = "0.6";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
-const net = await import(DEMO ? "./net-lokaal.js" : "./net-firebase.js");
+const OEFEN = !DEMO && new URLSearchParams(location.search).has("oefenen");   // alleen tegen robots, zonder internet
+const net = await import(DEMO ? "./net-lokaal.js" : OEFEN ? "./net-oefen.js" : "./net-firebase.js");
 window.__klaar = true;
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Eigen sleutels: de scoreapp staat op hetzelfde adres en deelt de opslag van de browser
-const PRE = "kjo-" + (DEMO ? "demo" + DEMO + "-" : "");
+const PRE = "kjo-" + (OEFEN ? "oefen-" : DEMO ? "demo" + DEMO + "-" : "");
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(PRE + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(PRE + k, JSON.stringify(v)); } catch {} } };
 const nu = () => new Date().toISOString();
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -39,7 +40,7 @@ const link = () => location.origin + location.pathname + "?" + (DEMO ? "demo=" +
 function leesLink(s) { const m = /join=([A-Za-z0-9]{6,40})-([A-Za-z0-9]{12,64})/.exec(s || ""); return m && { id: m[1], code: m[2] }; }
 function bewaarTafel(tid, n) { mijn = [{ id: tid, name: n }, ...mijn.filter(t => t.id !== tid)]; LS.set("tafels", mijn); }
 function vergeetTafel(tid) { mijn = mijn.filter(t => t.id !== tid); LS.set("tafels", mijn); }
-function zetAdres(q) { try { history.replaceState(null, "", location.pathname + (DEMO ? "?demo=" + DEMO + (q ? "&" + q : "") : q ? "?" + q : "")); } catch {} }
+function zetAdres(q) { if (OEFEN) return; try { history.replaceState(null, "", location.pathname + (DEMO ? "?demo=" + DEMO + (q ? "&" + q : "") : q ? "?" + q : "")); } catch {} }
 const optie = (v, l, nuV) => `<option value="${v}"${String(v) === String(nuV) ? " selected" : ""}>${l}</option>`;
 const rood = k => k === "H" || k === "D";
 function kaartHtml(c, cls = "", tag = "span", attr = "") {
@@ -112,7 +113,9 @@ async function wordLid(j) {
   }
   open(j.id);
 }
-function naarBegin() { sluit(); zetAdres(""); scherm = "begin"; menuOpen = false; render(); }
+function naarBegin() {
+  if (OEFEN) { location.href = location.pathname; return; }
+  sluit(); zetAdres(""); scherm = "begin"; menuOpen = false; render(); }
 
 // ---------- Zetten ----------
 async function doe(fn) {
@@ -149,11 +152,13 @@ function berichtHtml() { return `<div class="vak"><h2>${esc(bericht.kop)}</h2><p
 function begin() {
   return `<h1>Klaverjas online</h1><p>Met z'n vieren aan tafel, ieder op de eigen telefoon.</p>` +
     (mijn.length ? `<div class="vak"><h2>Mijn tafels</h2>${mijn.map(t => `<button class="btn" data-doe="open" data-v="${esc(t.id)}">${esc(t.name || "Tafel")}</button>`).join("")}</div>` : "") +
+    `<div class="vak"><h2>Even oefenen?</h2><p class="stil">Speel in je eentje een potje met drie robots.</p><button class="btn" data-doe="oefen">Oefenen met robots</button></div>` +
     `<div class="vak"><h2>Nieuwe tafel</h2><label class="veld">Naam van de tafel<input class="txt" id="nNaam" maxlength="30" autocomplete="off"></label><button class="btn hoofd" data-doe="maak">Tafel maken</button></div>` +
     `<div class="vak"><h2>Uitgenodigd?</h2><p class="stil">Open de link die je kreeg, of plak hem hier.</p><div class="rij"><input class="txt groei" id="nLink" aria-label="Uitnodigingslink" autocomplete="off"><button class="btn" data-doe="plak">Aanschuiven</button></div></div>` +
     `<p class="stil">Versie ${APP_VERSIE}</p>`;
 }
 function uitnodiging() {
+  if (OEFEN) return "";
   let qr = "";
   if (qrOpen && window.qrcode) { const q = window.qrcode(0, "M"); q.addData(link()); q.make(); qr = `<div class="qr" role="img" aria-label="QR-code met de uitnodigingslink">${q.createSvgTag({ cellSize: 6, margin: 3, scalable: true })}</div>`; }
   return `<div class="vak"><h2>Uitnodigen</h2><p class="stil">Wie de link opent, kan aan tafel gaan zitten.</p><div class="rij"><button class="btn hoofd groei" data-doe="deelLink">Link delen</button><button class="btn" data-doe="qr">${qrOpen ? "Verberg QR" : "QR-code"}</button></div>${qr}</div>`;
@@ -164,7 +169,7 @@ function stoelen(tijdensSpel) {
   for (let s = 0; s < 4; s++) {
     const b = tafel.seats?.[s];
     h += `<button class="stoel ${b ? "bezet" : ""} ${ik === s ? "ik" : ""}" style="grid-area:${gebied[s]}" data-doe="stoel" data-v="${s}">` +
-      (b ? avatar(s) + `<span>${esc(b.n)}</span><small>${ik === s ? "jij" : ik === null ? "Ben jij dit?" : "&nbsp;"}</small>` : "<span>Ga zitten</span>") + "</button>";
+      (b ? avatar(s) + `<span>${esc(b.n)}</span><small>${ik === s ? (OEFEN ? "naam wijzigen" : "jij") : ik === null ? "Ben jij dit?" : "&nbsp;"}</small>` : "<span>Ga zitten</span>") + "</button>";
   }
   h += "</div>";
   if (stoelForm !== null) {
@@ -172,7 +177,7 @@ function stoelen(tijdensSpel) {
     h += `<div class="vak"><h3>${b ? (b.uid === uid ? "Je naam wijzigen" : "Deze plaats overnemen") : "Hier gaan zitten"}</h3>` +
       (b && b.uid !== uid ? `<p class="stil">Doe dit alleen als jij ${esc(b.n)} bent, bijvoorbeeld op een andere telefoon of via het beginscherm. De andere telefoon kijkt daarna alleen nog mee.</p>` : "") +
       `<label class="veld">Je naam<input class="txt" id="sNaam" maxlength="14" autocomplete="off" value="${esc(b ? b.n : LS.get("naam", ""))}"></label><div class="rij"><button class="btn" data-doe="stoelNee">Annuleer</button><button class="btn hoofd groei" data-doe="stoelJa">${b && b.uid === uid ? "Opslaan" : "Ga zitten"}</button></div>` +
-      (b && b.uid === uid && !tijdensSpel ? '<button class="link" data-doe="opstaan">Opstaan van deze plaats</button>' : "") + "</div>";
+      (b && b.uid === uid && !tijdensSpel && !OEFEN ? '<button class="link" data-doe="opstaan">Opstaan van deze plaats</button>' : "") + "</div>";
   }
   return h;
 }
@@ -190,13 +195,15 @@ function regels(tijdensSpel) {
 }
 function lobby() {
   const vol = [0, 1, 2, 3].every(s => tafel.seats?.[s]), over = 4 - [0, 1, 2, 3].filter(s => tafel.seats?.[s]).length;
-  return `<div class="rij"><h1 class="groei">${esc(tafel.name)}</h1><button class="btn" data-doe="begin">Tafels</button></div>` + stoelen(false) +
+  return `<div class="rij"><h1 class="groei">${esc(tafel.name)}</h1><button class="btn" data-doe="begin">${OEFEN ? "Stoppen" : "Tafels"}</button></div>` +
+    (OEFEN ? "<p>Je speelt samen met Piet tegen Anouk en Marieke. Dat zijn robots. Tik op een kaart om hem te kiezen en nog een keer om hem te spelen.</p>" : "") + stoelen(false) +
     (vol ? (ikZit() !== null ? '<button class="btn hoofd" data-doe="start">Potje beginnen</button>' : '<p>De tafel is vol. Je kijkt mee.</p>') : `<p class="stil">Nog ${over} ${over === 1 ? "speler" : "spelers"} nodig.${ikZit() === null ? " Tik op een lege plaats om te gaan zitten." : ""}</p>` + uitnodiging()) + regels(false) + beheer();
 }
 function beheer() {
   let h = "";
   if (spel && ikZit() !== null) h += vraag === "nieuw" ? `<p>Het lopende potje stopt en telt niet mee.</p><div class="rij"><button class="btn" data-doe="vraag" data-v="">Nee</button><button class="btn gevaar" data-doe="nieuw">Opnieuw beginnen</button></div>` : '<button class="link" data-doe="vraag" data-v="nieuw">Potje stoppen en opnieuw beginnen</button>';
   if (eigenaar()) h += '<button class="link" data-doe="nieuweLink">Nieuwe uitnodigingslink maken (de oude werkt dan niet meer)</button>';
+  if (OEFEN) return h && `<div class="vak">${h}</div>`;
   const w = eigenaar() ? "verwijderen" : "verlaten";
   h += vraag === "weg" ? `<p>${eigenaar() ? "De tafel en alle potjes verdwijnen voor iedereen." : "Je plaats aan tafel komt vrij."}</p><div class="rij"><button class="btn" data-doe="vraag" data-v="">Nee</button><button class="btn gevaar" data-doe="weg">Tafel ${w}</button></div>` : `<button class="link" data-doe="vraag" data-v="weg">Tafel ${w}</button>`;
   return `<div class="vak">${h}</div>`;
@@ -280,7 +287,7 @@ function middenHtml(ik) {
   if (spel.phase !== "delen" && spel.phase !== "einde") return "";
   const einde = spel.phase === "einde", r = spel.rounds[spel.rounds.length - 1];
   const knop = einde ? (ik !== null ? '<button class="btn hoofd" data-doe="nieuw">Nieuw potje</button>' : "")
-    : wacht ? vrijHtml(ik, vrij) : spel.turn === ik ? '<button class="btn hoofd" data-doe="deel">Delen</button>' : `<p class="stil">${esc(naam(spel.turn))} moet delen</p>`;
+    : wacht ? vrijHtml(ik, vrij) : spel.turn === ik ? '<button class="btn hoofd" data-doe="deel">Delen</button>' : `<p class="stil">${esc(naam(spel.turn))} ${OEFEN ? "deelt" : "moet delen"}</p>` + (OEFEN ? '<button class="btn hoofd" data-doe="deel">Verder</button>' : "");
   if (!r) return `<div class="midden"><h2>${spel.turn === ik ? "Jij bent de eerste deler" : esc(naam(spel.turn)) + " is de eerste deler"}</h2>${knop}</div>`;
   const s = score(r, spel.set), t = totalsOf(spel.rounds, spel.set), a = team(ik ?? 0), b = a === "w" ? "z" : "w";
   const wieG = [0, 2].includes(r.gaat) ? "w" : "z";
@@ -307,7 +314,7 @@ function renderMenu() {
       `<tr><td><b>Totaal</b></td><td><b>${t.w}</b></td><td><b>${t.z}</b></td></tr></table></div>`;
   }
   if (potjes.length) h += `<div class="vak"><h2>Alle potjes</h2><table>${potjes.slice().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 30).map(p => `<tr><td>${new Date(p.at).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}</td><td>${esc(p.names.w)} – ${esc(p.names.z)}</td><td><b>${p.score.w} – ${p.score.z}</b></td></tr>`).join("")}</table></div>`;
-  h += stoelen(true) + uitnodiging() + regels(true) + beheer() + '<button class="btn" data-doe="begin">Naar mijn tafels</button>' + `<p class="stil">Versie ${APP_VERSIE}</p></div>`;
+  h += stoelen(true) + uitnodiging() + regels(true) + beheer() + '<button class="btn" data-doe="begin">' + (OEFEN ? "Stoppen met oefenen" : "Naar mijn tafels") + "</button>" + `<p class="stil">Versie ${APP_VERSIE}</p></div>`;
   el.innerHTML = h; el.hidden = false; el.scrollTop = pos;
 }
 
@@ -345,7 +352,8 @@ const acties = {
     vraag = null; menuOpen = false; const van = spel.potje;
     return doe(s => { if (s.potje !== van) throw new SpelFout("Er is al een nieuw potje."); return nieuwPotje(instellingen(), s.dealer); });
   },
-  deel: () => doe(s => deel(s, ikZit())),
+  deel: () => doe(s => deel(s, OEFEN ? s.turn : ikZit())),   // bij oefenen deelt de speler ook namens de robots
+  oefen() { location.href = location.pathname + "?oefenen"; },
   troef: v => doe(s => kiesTroef(s, ikZit(), v || null)),
   kaart: tikKaart,
   verzaakt: () => doe(s => meldVerzaken(s, ikZit())),
@@ -383,7 +391,7 @@ document.addEventListener("visibilitychange", houdWakker); document.addEventList
 try {
   uid = await net.start();
   const j = leesLink(location.search);
-  if (j) await wordLid(j); else if (mijn.length === 1) open(mijn[0].id); else { scherm = "begin"; render(); }
+  if (OEFEN) open(net.TAFEL); else if (j) await wordLid(j); else if (mijn.length === 1) open(mijn[0].id); else { scherm = "begin"; render(); }
 } catch (e) {
   console.warn(e);
   scherm = "bericht"; bericht = { kop: "Opstarten lukt niet", tekst: navigator.onLine ? "De verbinding met Firebase werd geweigerd (" + (e.code || e.message) + ")." : "Je hebt internet nodig om te spelen." }; render();

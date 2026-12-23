@@ -1,6 +1,8 @@
 # Klaverjas online
 
-Klaverjassen met z'n vieren, ieder op de eigen telefoon. Eén speler maakt een tafel en stuurt de link rond; de anderen gaan zitten en het potje kan beginnen. De app schudt, deelt, bewaakt de regels en telt de punten. Geen accounts, geen robots.
+Klaverjassen met z'n vieren, ieder op de eigen telefoon. Eén speler maakt een tafel en stuurt de link rond; de anderen gaan zitten en het potje kan beginnen. De app schudt, deelt, bewaakt de regels en telt de punten. Geen accounts.
+
+In je eentje oefenen tegen drie robots kan ook: `https://dsoveen.github.io/klaverjas-online/?oefenen`. Dat speelt zich helemaal op het toestel af, zonder Firebase.
 
 Zusje van [klaverjas-score](https://github.com/dsoveen/klaverjas-score): de telling, het inloggen, de uitnodigingslink en de kleuren komen daarvandaan.
 
@@ -23,6 +25,7 @@ Zusje van [klaverjas-score](https://github.com/dsoveen/klaverjas-score): de tell
 | `spel.js` | Verloop: delen, troef kiezen, spelen, verzaken melden |
 | `app.js`, `stijl.css`, `index.html` | Het scherm |
 | `net-firebase.js`, `config.js` | Verbinding met Firebase |
+| `robot.js`, `net-oefen.js` | Oefenen tegen drie robots |
 | `net-lokaal.js`, `test/vier.html` | Testen zonder Firebase |
 | `firestore.rules` | Wie wat mag lezen en schrijven |
 
