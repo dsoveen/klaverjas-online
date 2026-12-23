@@ -54,13 +54,13 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .stand .groot { font: 700 32px/1 var(--f-num); font-variant-numeric: tabular-nums; }
 .stand .groot small { font: 600 14px var(--f-body); opacity: .85; margin-inline: 6px; }
 .stand .mid { text-align: center; font-size: 12px; padding: 0 10px; } .stand .mid b { display: block; font-size: 13px; }
-.stand > * { min-width: 0; } .stand .troef { font-size: 16px; font-weight: 700; }
+.stand > * { min-width: 0; }
 .laken { flex: 1; min-height: 0; position: relative; width: 100%; max-width: 560px; margin: 0 auto; }
 .wie { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; font-weight: 600; width: 76px; text-align: center; }
 .wie .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wie .av { border: 3px solid transparent; background-clip: padding-box; width: 44px; height: 44px; }
 .wie.beurt .av { border-color: var(--beurt); } .wie .rol { font-size: 11px; font-weight: 500; opacity: .9; line-height: 1.15; }
-.plek1 { left: 4px; top: 50%; transform: translateY(-50%); } .plek2 { top: 6px; left: 50%; transform: translateX(-50%); flex-direction: row; width: auto; max-width: 70%; gap: 8px; text-align: left; } .plek3 { right: 4px; top: 50%; transform: translateY(-50%); }
+.plek1 { left: 4px; top: 50%; transform: translateY(-50%); } .plek2 { top: 6px; left: 50%; transform: translateX(-50%); flex-direction: row; width: auto; max-width: 40%; gap: 8px; text-align: left; } .plek3 { right: 4px; top: 50%; transform: translateY(-50%); }
 .plek2 > div { min-width: 0; }
 .kaart { --b: 62px; width: var(--b); height: calc(var(--b) * 1.45); border-radius: calc(var(--b) * .11); background: var(--kaart); color: var(--kaart-zwart); position: relative; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-family: var(--f-num); display: block; flex: none; }
 .kaart.rood { color: var(--kaart-rood); }
@@ -74,6 +74,10 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .slag .nieuw { animation: leg .22s ease-out; }
 @keyframes leg { from { opacity: 0; scale: 1.25; } }
 @media (prefers-reduced-motion: reduce) { .slag .nieuw { animation: none; } }
+.troefvlag { position: absolute; left: 8px; top: 8px; z-index: 4; display: flex; align-items: center; gap: 7px; background: var(--kaart); color: var(--kaart-zwart); border-radius: 12px; padding: 5px 10px 5px 7px; box-shadow: 0 1px 4px rgba(0,0,0,.35); max-width: 31%; font-size: 14px; font-weight: 700; line-height: 1.15; }
+.troefvlag b { font: 400 40px/1 system-ui, sans-serif; } .troefvlag.rood b { color: var(--kaart-rood); }
+.troefvlag span { min-width: 0; } .troefvlag small { display: block; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tandwiel { position: absolute; right: 8px; top: 8px; z-index: 4; width: 44px; height: 44px; border-radius: 12px; background: var(--laken-diep); display: grid; place-items: center; }
 .roemvlag { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); background: var(--beurt); color: #2a1f00; font-weight: 700; padding: 4px 12px; border-radius: 99px; font-size: 14px; white-space: nowrap; z-index: 3; }
 .vorige { position: absolute; right: 8px; bottom: 6px; font-size: 13px; font-weight: 600; background: var(--laken-diep); padding: 8px 10px; border-radius: 9px; min-height: 40px; }
 .midden { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); width: min(94%, 330px); max-height: 96%; overflow: auto; background: var(--surface); color: var(--fg); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.35); z-index: 5; }
@@ -89,7 +93,7 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .waaier .kaart { --b: var(--k); transition: transform .12s, filter .12s; }
 .waaier .kaart + .kaart { margin-left: calc((min(100vw, 640px) - 16px - var(--k)) / 7 - var(--k)); }
 .waaier .kaart.kan { transform: translateY(-4px); } .waaier .kaart.niet { filter: brightness(.68); } .waaier .kaart.op { transform: translateY(-14px); box-shadow: 0 0 0 3px var(--beurt); }
-@media (max-height: 480px) { .waaier { --k: 58px; } .slag, .midden { top: 50%; } .slag .op0 { transform: translate(0, 20px); } .slag .op2 { transform: translate(0, -20px); } .plek2 { left: 90px; transform: none; } }
+@media (max-height: 480px) { .waaier { --k: 58px; } .slag, .midden { top: 50%; } .slag .op0 { transform: translate(0, 20px); } .slag .op2 { transform: translate(0, -20px); } .plek2 { left: 50%; } }
 
 /* Blad met menu */
 .blad { position: fixed; inset: 0; z-index: 20; overflow: auto; background: var(--bg); overscroll-behavior: contain; }
