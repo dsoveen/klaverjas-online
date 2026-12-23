@@ -50,7 +50,7 @@ test("trainer: wat de uitleg over de slag belooft, klopt voor het team", () => {
     const { s, log } = ronde({ variant }, g % 4), n = naspelen(s);
     for (const [st, h, v] of log) {
       if (st.phase !== "spelen") continue;
-      const nr = st.plays.length >> 2, wij = team(n.slagen[nr].winnaar) === "w", niv = 1 + (g + nr) % 6, t = uitlegKaart(st, h, 0, v, naam, niv), over = /jij gaat eroverheen/.test(t);
+      const nr = st.plays.length >> 2, wij = team(n.slagen[nr].winnaar) === "w", niv = 1 + (g + nr) % 7, t = uitlegKaart(st, h, 0, v, naam, niv), over = /jij gaat eroverheen/.test(t);
       assert.ok(!/voor jou\b|lig(t|gen) (nu |hiermee )?voor|lag al voor|kunt deze slag niet winnen|undefined/.test(t), t);
       if (/zeker voor jullie|niet meer overheen|slag is voor (jullie|Piet)/.test(t)) { tel.zeker++; assert.ok(wij, t); }
       if (/Deze slag is voor de tegenpartij/.test(t)) { tel.zij++; assert.ok(!wij, t); }
@@ -68,19 +68,21 @@ test("trainer: een lager niveau weet niet meer dan het zegt", () => {
     for (const [st, h] of log) {
       if (st.phase !== "spelen" || st.plays.length < 4) continue;
       const buiten = d.handen.slice(1).flatMap(x => x.cards).filter(c => !st.plays.includes(c));
-      for (let v = 1; v <= 6; v++) {
+      for (let v = 1; v <= 7; v++) {
         const k = kennis(st, h, 0, v); assert.ok(buiten.every(c => k.elders.includes(c)) && k.zeker.every(c => buiten.includes(c)));
         d.handen.forEach((x, p) => x.cards.forEach(c => assert.ok(st.plays.includes(c) || !k.uit[p].has(c))));
-        if (v === 1) assert.equal(k.aantal, null); if (v < 3) assert.equal(k.zeker.length, 0); if (v < 4) assert.ok(k.uit.every(u => !u.size));
-        if (v === 6) assert.equal(k.elders.length, buiten.length);
+        if (v === 1) assert.equal(k.aantal, null); if (v < 3) assert.equal(k.zeker.length, 0); if (v < 5) assert.ok(k.uit.every(u => !u.size));
+        if (v === 7) assert.equal(k.elders.length, buiten.length);
       }
-      // Ruil een oude, waardeloze bijkaart met een die nog in het spel is: tot en met niveau 5 mag dat niets uitmaken
+      // Ruil een oude, waardeloze bijkaart met een die nog in het spel is: dat mag niets uitmaken voor wie die kaart niet bijhoudt
       const oud = st.plays.length >> 2 << 2, i = st.plays.findIndex((c, i) => i < oud && c[0] !== T && "789".includes(c[1]) && !d.handen[0].cards.includes(c)), c = st.plays[i];
       const e = c && buiten.find(x => x[0] === c[0] && "789".includes(x[1])); if (!e || gezien > 60) continue;
       const plays = st.plays.slice(); plays[i] = e; const st2 = { ...st, plays }, n1 = naspelen(st), n2 = naspelen(st2);
       if (JSON.stringify([n1.pts, n1.roem, n1.turn, n1.slagen.map(x => x.winnaar)]) !== JSON.stringify([n2.pts, n2.roem, n2.turn, n2.slagen.map(x => x.winnaar)])) continue;
       gezien++;
-      for (const v of [1, 2, 3, 5]) {
+      for (const v of [1, 2, 3, 4, 5, 6]) {
+        const gelijk = JSON.stringify(kennis(st, h, 0, v).zeker) === JSON.stringify(kennis(st2, h, 0, v).zeker);   // vanaf niveau 4 kan het juist de hoogste kaart zijn
+        assert.ok(gelijk || v > 3); if (!gelijk) continue;
         const a = adviesNu(st, h, 0, 12, v); assert.deepEqual(a, adviesNu(st2, h, 0, 12, v));
         assert.equal(uitlegKaart(st, h, 0, a.beste, naam, v) + onthoud(st, h, 0, naam, v), uitlegKaart(st2, h, 0, a.beste, naam, v) + onthoud(st2, h, 0, naam, v));
       }

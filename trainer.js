@@ -47,28 +47,38 @@ function vreemd(spel, vol, ik) {
 }
 
 // Wat houdt de speler bij? Tips en nabespreking gebruiken nooit meer dan dit.
-export const NIVEAUS = { 1: "Niks, ik speel op vuistregels", 2: "Hoeveel troeven er nog in het spel zijn", 3: "Ook welke troeven dat zijn", 4: "Ook wie geen troef meer heeft", 5: "Ook welke azen en tienen nog in het spel zijn", 6: "Alles, ook wie welke kleur niet heeft" };
+// De volgorde volgt uit metingen: elk niveau voegt één ding toe dat merkbaar betere keuzes geeft (verlies per ronde
+// ten opzichte van alles weten ongeveer 14, 12, 12, 8, 5, 2 en 0 punten). Azen en tienen apart onthouden leverde weinig op.
+export const NIVEAUS = { 1: "Niks, ik speel op vuistregels", 2: "Hoeveel troeven er nog in het spel zijn", 3: "Ook welke troeven dat zijn", 4: "Ook de hoogste kaart van elke kleur", 5: "Ook wie een kleur of troef niet meer heeft", 6: "Ook hoeveel kaarten er per kleur nog zijn", 7: "Alles, elke kaart" };
+// Onderdelen: n aantal troeven, t welke troeven, l wie geen troef heeft, z azen, h tienen, k wie een kleur niet heeft,
+// b de hoogste kaart per kleur, c hoeveel kaarten per kleur, p wie paste of ging, a alle kaarten, o wie niet kon overtroeven
+const ALLES = "ntlzhkbcpao", WEET = { 1: "", 2: "n", 3: "nt", 4: "ntb", 5: "ntblk", 6: "ntblkc", 7: ALLES };
+const weetjes = niveau => (typeof niveau === "string" ? niveau : WEET[niveau]);
 // zeker: kaarten waarvan de speler weet dat ze nog bij de anderen zitten; elders: alles wat daar volgens hem nog kan zitten.
 // In de eerste slag ligt alles wat gespeeld is nog op tafel, dus dan is er niets te onthouden.
-export function kennis(spel, hand, ik, niveau = 6) {
-  const T = spel.trump, n = naspelen(spel), niv = spel.plays.length < 4 ? 6 : niveau, open = n.slag.map(x => x.card), eigen = n.slagen.map(s => s.kaarten.find(x => x.seat === ik).card);
+export function kennis(spel, hand, ik, niveau = 7) {
+  const T = spel.trump, n = naspelen(spel), w = spel.plays.length < 4 ? ALLES : weetjes(niveau), weetik = x => w.includes(x), open = n.slag.map(x => x.card), eigen = n.slagen.map(s => s.kaarten.find(x => x.seat === ik).card);
   const echt = ALLE.filter(c => !spel.plays.includes(c) && !hand.includes(c)), kan = ALLE.filter(c => !hand.includes(c) && !open.includes(c) && !eigen.includes(c)), troeven = echt.filter(c => c[0] === T);
-  const weet = c => niv === 6 || (c[0] === T ? niv >= 3 : niv >= 5 && (c[1] === "A" || c[1] === "T"));
-  const zeker = echt.filter(weet), aantal = niv >= 2 ? troeven.length : null;
-  const misschien = kan.filter(c => !weet(c) && !(c[0] === T && aantal === 0));
-  const vol = uitgesloten(spel), uit = niv === 6 ? vol : vol.map((u, s) => new Set(niv >= 4 && s !== ik && troeven.length && troeven.every(c => u.has(c)) ? ALLE.filter(c => c[0] === T) : []));
-  return { niv, n, uit, zeker, misschien, elders: zeker.concat(misschien), aantal, totaal: echt.length };
+  const top = weetik("b") ? KLEUREN.filter(k => k !== T).map(k => echt.filter(c => c[0] === k).reduce((a, c) => (!a || verslaat(c, a, k, T) ? c : a), null)) : [];
+  const teHoog = c => weetik("b") && c[0] !== T && !top.some(t => t && t[0] === c[0] && (t === c || verslaat(t, c, c[0], T)));   // hoger dan de hoogste die er nog is
+  const weet = c => weetik("a") || top.includes(c) || teHoog(c) || (c[0] === T ? weetik("t") : (c[1] === "A" && weetik("z")) || (c[1] === "T" && weetik("h")));
+  const zeker = echt.filter(weet), aantal = weetik("n") ? troeven.length : null;
+  const tel = Object.fromEntries(KLEUREN.map(k => [k, weetik(k === T ? "n" : "c") ? echt.filter(c => c[0] === k).length : null]));
+  const misschien = kan.filter(c => !weet(c) && tel[c[0]] !== 0);
+  const leeg = (u, k) => ALLE.every(c => c[0] !== k || u.has(c));
+  const vol = uitgesloten(spel), uit = weetik("o") ? vol : vol.map((u, s) => new Set(s === ik ? [] : KLEUREN.filter(k => weetik(k === T ? "l" : "k") && leeg(u, k)).flatMap(k => ALLE.filter(c => c[0] === k))));
+  return { weetik, n, uit, zeker, misschien, elders: zeker.concat(misschien), tel, aantal, totaal: echt.length };
 }
 
 function verdeler(spel, hand, ik, rnd, niveau) {
-  const T = spel.trump, { niv, n, uit, zeker, misschien, aantal, totaal } = kennis(spel, hand, ik, niveau), gespeeld = [[], [], [], []], anderen = [0, 1, 2, 3].filter(s => s !== ik);
+  const T = spel.trump, { weetik, n, uit, zeker, misschien, tel, totaal } = kennis(spel, hand, ik, niveau), gespeeld = [[], [], [], []], anderen = [0, 1, 2, 3].filter(s => s !== ik);
   n.slagen.map(s => s.kaarten).concat([n.slag]).forEach(sl => sl.forEach(x => gespeeld[x.seat].push(x.card)));
   const trek = (l, k) => l.map(c => [rnd(), c]).sort((a, b) => a[0] - b[0]).slice(0, k).map(x => x[1]);
   // Welke kaarten zijn er nog? Wat de speler niet heeft bijgehouden, wordt geloot.
   const buiten = () => {
-    if (niv === 6) return zeker;
-    const tr = niv === 2 ? trek(misschien.filter(c => c[0] === T), aantal) : [], rest = niv === 1 ? misschien : misschien.filter(c => c[0] !== T);
-    return zeker.concat(tr, trek(rest, totaal - zeker.length - tr.length));
+    if (weetik("a")) return zeker;
+    const uitKleur = KLEUREN.filter(k => tel[k] !== null).flatMap(k => trek(misschien.filter(c => c[0] === k), tel[k] - zeker.filter(c => c[0] === k).length));
+    return zeker.concat(uitKleur, trek(misschien.filter(c => tel[c[0]] === null), totaal - zeker.length - uitKleur.length));
   };
   const eens = streng => {
     const h = [[], [], [], []], vrij = gespeeld.map(l => 8 - l.length); h[ik] = hand.slice();
@@ -86,8 +96,9 @@ function verdeler(spel, hand, ik, rnd, niveau) {
     let beste = null, min = 99;
     for (let i = 0; i < 60 && min; i++) {
       const h = eens(true); if (!h) continue;
-      if (niv < 6) return h;   // wie niet telt, weet ook niet meer precies wat er tijdens het bieden bij wie paste
-      const v = vreemd(spel, h.map((l, s) => l.concat(gespeeld[s])), ik);
+      if (!weetik("p")) return h;
+      // Wie niet alle kaarten onthoudt, kan alleen van de resterende kaarten zeggen of ze bij een pas horen
+      const v = weetik("a") ? vreemd(spel, h.map((l, s) => l.concat(gespeeld[s])), ik) : vreemd({ ...spel, gaat: null }, h, ik);
       if (v < min) { min = v; beste = h; }
       if (i > 10 && beste) break;
     }
@@ -157,9 +168,9 @@ function* reken(spel, hand, ik, aantal, niveau) {
     return { v, gem: g[k], verlies: Math.round(m), oordeel: k === beste || m < KLEIN || gelijk(k) ? "goed" : m < GROOT ? "beter" : "misser", kans: gehaald[k] / aantal };
   }) };
 }
-export function adviesNu(spel, hand, ik, aantal = AANTAL, niveau = 6) { const g = reken(spel, hand, ik, aantal, niveau); let x; do x = g.next(); while (!x.done); return x.value; }
+export function adviesNu(spel, hand, ik, aantal = AANTAL, niveau = 7) { const g = reken(spel, hand, ik, aantal, niveau); let x; do x = g.next(); while (!x.done); return x.value; }
 // In stukjes, zodat het scherm blijft reageren
-export async function advies(spel, hand, ik, niveau = 6, aantal = AANTAL) {
+export async function advies(spel, hand, ik, niveau = 7, aantal = AANTAL) {
   const g = reken(spel, hand, ik, aantal, niveau);
   for (;;) {
     const t = Date.now(); let x;
@@ -185,9 +196,9 @@ export function uitlegBod(spel, hand, adv) {
   if (k === null) return zin + pct + (kans > .5 ? " Toch is passen gemiddeld beter: er kan een mooiere kleur komen, of de tegenpartij gaat en wordt nat." : " Passen is gemiddeld beter: als jullie nat gaan, krijgt de tegenpartij alle punten.");
   return zin + pct + (magPassen(spel) ? " Gaan is gemiddeld beter dan passen." : " Passen kan niet meer, en dit is je beste kleur.");
 }
-export function uitlegKaart(spel, hand, ik, c, naam, niveau = 6) {
-  const T = spel.trump, { niv, n, uit, zeker, elders } = kennis(spel, hand, ik, niveau), slag = n.slag, p = punten(c, T), vuist = t => { if (niv === 1) zinnen.push("Vuistregel: " + t); };
-  const kanNog = niv === 6 ? "kan er nog overheen" : "kan er misschien nog overheen", anderen = [0, 1, 2, 3].filter(s => s !== ik);
+export function uitlegKaart(spel, hand, ik, c, naam, niveau = 7) {
+  const T = spel.trump, { weetik, n, uit, zeker, elders } = kennis(spel, hand, ik, niveau), slag = n.slag, p = punten(c, T), vuist = t => { if (!weetik("n")) zinnen.push("Vuistregel: " + t); };
+  const kanNog = weetik("a") ? "kan er nog overheen" : "kan er misschien nog overheen", anderen = [0, 1, 2, 3].filter(s => s !== ik);
   const troefBuiten = elders.filter(k => k[0] === T).length, vast = k => !elders.some(e => e[0] === k[0] && verslaat(e, k, k[0], T));
   const mag = toegestaan(hand, slag, T, spel.set.variant, ik), wijGaan = team(spel.gaat) === team(ik), kleur = KLEURNAAM[c[0]], maat = naam((ik + 2) % 4), tegen = anderen.filter(s => team(s) !== team(ik));
   const tegenTroef = tegen.some(s => elders.some(k => k[0] === T && !uit[s].has(k)));   // troef bij je maat is geen gevaar
@@ -197,14 +208,14 @@ export function uitlegKaart(spel, hand, ik, c, naam, niveau = 6) {
     if (c[0] === T) {
       if (!troefBuiten) zinnen.push("Alleen jij hebt nog troef, dus deze slag is zeker voor jullie.");
       else if (vast(c)) zinnen.push(`Dit is de hoogste troef die er nog is. De slag is voor jullie${tegenTroef ? ` en je haalt troeven weg bij de tegenpartij${wijGaan ? ", zodat jullie azen daarna veiliger zijn" : ""}` : ""}.`);
-      else if (niv === 1 && wijGaan) vuist("gaan jullie, vraag dan eerst troef. Zo haal je troeven weg bij de tegenpartij.");
+      else if (!weetik("n") && wijGaan) vuist("gaan jullie, vraag dan eerst troef. Zo haal je troeven weg bij de tegenpartij.");
       else zinnen.push(wijGaan ? "Jullie gaan. Door troef te vragen haal je troeven weg bij de tegenpartij." : "Door troef te vragen kan de tegenpartij later minder introeven.");
     } else if (vast(c)) {
       const gevaar = tegen.filter(s => ALLE.filter(k => k[0] === c[0]).every(k => uit[s].has(k)) && !elders.filter(k => k[0] === T).every(k => uit[s].has(k)));
       zinnen.push(`Dit is de hoogste ${kleur} die er nog is.`);
       if (!tegenTroef) zinnen.push("De tegenpartij heeft geen troef meer, dus deze slag is zeker voor jullie.");
       else if (gevaar.length) zinnen.push(`Let op: ${en(gevaar.map(naam))} ${gevaar.length > 1 ? "hebben" : "heeft"} geen ${kleur} meer en ${gevaar.length > 1 ? "kunnen" : "kan"} introeven.`);
-      else if (niv < 6 && n.slagen.length) zinnen.push("Speel zulke kaarten vroeg: hoe later in de ronde, hoe groter de kans dat de tegenpartij introeft.");
+      else if (!weetik("k") && n.slagen.length) zinnen.push("Speel zulke kaarten vroeg: hoe later in de ronde, hoe groter de kans dat de tegenpartij introeft.");
       else zinnen.push(n.slagen.some(s => s.kaarten[0].card[0] === c[0]) ? "Alleen als de tegenpartij introeft, raken jullie de slag kwijt." : `${Hoofd(kleur)} is nog niet gevraagd, dus de kans dat de tegenpartij introeft is nu het kleinst.`);
     } else if (p >= 10) zinnen.push(`${hogerZeker ? `Er is nog een hogere ${kleur} in het spel` : `Misschien is er nog een hogere ${kleur}`}, dus dit is een gok, maar wel een die gemiddeld het best uitpakt.`);
     else zinnen.push(`${hogerZeker ? "Er is nog een hogere kaart in deze kleur." : "Waarschijnlijk is er nog een hogere kaart in deze kleur."} ${p ? `Met ${p} punten` : "Zonder punten"} geef je weinig weg, en ${maat} kan de slag misschien voor jullie pakken.`);
@@ -245,20 +256,21 @@ export function uitlegKaart(spel, hand, ik, c, naam, niveau = 6) {
   return zinnen.join(" ");
 }
 // Wat een oplettende speler nu kan weten
-export function onthoud(spel, hand, ik, naam, niveau = 6) {
-  if (niveau === 1) return "";
-  const T = spel.trump, { niv, uit, zeker, aantal } = kennis(spel, hand, ik, niveau), trs = zeker.filter(k => k[0] === T), maat = (ik + 2) % 4, toon = Math.min(niv, niveau);
-  if (!aantal) return "De anderen hebben geen troef meer." + rest();
-  const heeft = s => toon < 4 || trs.some(k => !uit[s].has(k)), bijTegen = heeft((ik + 1) % 4) || heeft((ik + 3) % 4), waar = !bijTegen ? "Bij " + naam(maat) : !heeft(maat) ? "Bij de tegenpartij" : "Bij de anderen";
-  return `${waar} ${aantal === 1 ? "is nog 1 troef" : `zijn nog ${aantal} troeven`} in het spel${toon >= 3 ? ": " + en(sterkEerst(trs, T).map(k => WAARDENAAM[k[1]])) : ""}.` + leeg(T) + rest();
-  function leeg(k) { const over = zeker.filter(c => c[0] === k), l = [1, 2, 3].map(i => (ik + i) % 4).filter(s => over.length && over.every(c => uit[s].has(c))); return toon >= 4 && l.length ? ` ${en(l.map(naam))} ${l.length > 1 ? "hebben" : "heeft"} geen ${KLEURNAAM[k]} meer.` : ""; }
-  function rest() {
-    if (toon < 5) return "";
-    const hoog = zeker.filter(c => c[0] !== T && (c[1] === "A" || c[1] === "T"));
-    return (hoog.length ? ` Ook nog in het spel: ${en(hoog.map(kaartnaam))}.` : " De anderen hebben geen azen en tienen meer.") + (toon === 6 ? KLEUREN.filter(k => k !== T).map(leeg).join("") : "");
-  }
+export function onthoud(spel, hand, ik, naam, niveau = 7) {
+  const T = spel.trump, { uit, zeker, tel, aantal } = kennis(spel, hand, ik, niveau), houdt = x => weetjes(niveau).includes(x), maat = (ik + 2) % 4, zin = [];
+  if (!houdt("n")) return "";
+  const van = k => sterkEerst(zeker.filter(c => c[0] === k), T), w = l => en(l.map(c => WAARDENAAM[c[1]]));
+  const heeft = s => !houdt("l") || van(T).some(k => !uit[s].has(k)), bijTegen = heeft((ik + 1) % 4) || heeft((ik + 3) % 4), waar = !bijTegen ? "Bij " + naam(maat) : !heeft(maat) ? "Bij de tegenpartij" : "Bij de anderen";
+  zin.push(aantal ? `${waar} ${aantal === 1 ? "is nog 1 troef" : `zijn nog ${aantal} troeven`} in het spel${houdt("t") ? ": " + w(van(T)) : ""}.` : "De anderen hebben geen troef meer.");
+  const rest = KLEUREN.filter(k => k !== T), nog = rest.filter(k => van(k).length), op = rest.filter(k => !van(k).length).map(k => KLEURNAAM[k]);
+  if (houdt("a")) { if (nog.length) zin.push(`Verder nog ${nog.map(k => KLEURNAAM[k] + " " + w(van(k))).join("; ")}.`); }
+  else if (houdt("c")) { if (nog.length) zin.push(`Verder nog ${en(nog.map(k => `${tel[k]} ${KLEURNAAM[k]} (hoogste: ${WAARDENAAM[van(k)[0][1]]})`))}.`); }
+  else if (houdt("b") && nog.length) zin.push(`De hoogste kaarten bij de anderen: ${en(nog.map(k => kaartnaam(van(k)[0])))}.`);
+  if (houdt("b") && op.length) zin.push(`Bij de anderen is geen ${op.join(" of ")} meer.`);
+  if (houdt("k")) for (const k of KLEUREN) { const l = [1, 2, 3].map(i => (ik + i) % 4).filter(s => van(k).length && van(k).every(c => uit[s].has(c))); if (l.length) zin.push(`${en(l.map(naam))} ${l.length > 1 ? "hebben" : "heeft"} geen ${KLEURNAAM[k]} meer.`); }
+  return zin.join(" ");
 }
-const sterkEerst = (l, T) => l.slice().sort((a, b) => (verslaat(a, b, T, T) ? -1 : 1));
+const sterkEerst = (l, T) => l.slice().sort((a, b) => (verslaat(a, b, a[0], T) ? -1 : 1));
 
 // ---------- Achteraf ----------
 // Alle momenten in een gespeelde ronde waarop deze speler iets koos, met de stand en hand van toen

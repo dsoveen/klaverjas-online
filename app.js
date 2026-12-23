@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.16";
+const APP_VERSIE = "0.17";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const OEFEN = !DEMO && new URLSearchParams(location.search).has("oefenen");   // alleen tegen robots, zonder internet
@@ -163,7 +163,8 @@ const mijnKaarten = () => (hand && spel && hand.ronde === spel.ronde ? hand.card
 // ---------- Trainen (alleen bij oefenen) ----------
 const TIPS = { uit: "Uit", knop: "Als ik erom vraag", altijd: "Bij elke beurt" };
 const tipStand = () => (tr ? LS.get("tips", "knop") : "uit"), evalAan = () => !!tr && LS.get("evaluatie", true);
-const niveau = () => { const n = LS.get("niveau", 2); return tr?.NIVEAUS[n] ? n : 2; };
+// Tot en met v0.16 waren er zes niveaus met een andere volgorde; een eerdere keuze zo goed mogelijk omzetten
+const niveau = () => { const n = LS.get("telniveau", null) ?? { 4: 5, 5: 4, 6: 7 }[LS.get("niveau", 2)] ?? LS.get("niveau", 2); return tr?.NIVEAUS[n] ? n : 2; };
 const adviezen = new Map(), bezigMet = new Set();
 // Geeft het advies als het klaar is; anders gaat het rekenen beginnen en wordt het scherm daarna opnieuw getekend
 function adviesVoor(stand, kaarten, ik, niv = niveau()) {
@@ -185,7 +186,7 @@ function tipHtml(ik) {
   if (spel.phase === "bieden") return `<div class="tip" role="status">${dicht}<b>Tip: ${bodTekst(a.beste)}</b><p>${tr.uitlegBod(spel, kaarten, a)}</p></div>`;
   const ook = a.keuzes.filter(x => x.v !== a.beste && x.oordeel === "goed").map(x => kaartKort(x.v));
   return `<div class="tip" role="status">${dicht}<b>Tip: speel ${kaartKort(a.beste)}</b><p>${esc(tr.uitlegKaart(spel, kaarten, ik, a.beste, naam, niveau()))}</p>` +
-    (ook.length && ook.length < 4 ? `<p>Ongeveer even goed: ${ook.join(" ")}</p>` : "") + (niveau() > 1 ? `<p class="weet">${esc(tr.onthoud(spel, kaarten, ik, naam, niveau()))}</p>` : "") + "</div>";
+    (ook.length && ook.length < 4 ? `<p>Ongeveer even goed: ${ook.join(" ")}</p>` : "") + (niveau() > 1 ? `<details class="weet"><summary>Wat had je kunnen tellen?</summary><p>${esc(tr.onthoud(spel, kaarten, ik, naam, niveau()))}</p></details>` : "") + "</div>";
 }
 // Rondes van het lopende potje, om na te kijken
 const rondes = () => { const l = LS.get("rondes", []); return spel ? l.filter(r => r.spel.potje === spel.potje) : []; };
@@ -197,7 +198,7 @@ function terugHtml() {
   if (!r) return kop + "<p>Deze ronde is niet bewaard.</p>";
   const s = r.spel, n = naspelen(s), uitslag = s.rounds[s.rounds.length - 1], p = score(uitslag, s.set), ks = tr.keuzesVan(s, ik);
   let klaar = true;
-  const lijst = ks.map(k => { const a = adviesVoor(k.stand, k.hand, ik); const m = k.soort === "kaart" && niveau() < 6 ? adviesVoor(k.stand, k.hand, ik, 6) : null; if (a === undefined || m === undefined) klaar = false; return { m, ...k, a, ...(a ? tr.oordeel(k, a) : { oordeel: "goed", verlies: 0 }) }; });
+  const lijst = ks.map(k => { const a = adviesVoor(k.stand, k.hand, ik); const m = k.soort === "kaart" && niveau() < 7 ? adviesVoor(k.stand, k.hand, ik, 7) : null; if (a === undefined || m === undefined) klaar = false; return { m, ...k, a, ...(a ? tr.oordeel(k, a) : { oordeel: "goed", verlies: 0 }) }; });
   const nav = l.length > 1 ? `<div class="rij rondekeuze">${l.map(x => `<button class="btn ${x.nr === terug ? "hoofd" : ""}" data-doe="terug" data-v="${x.nr}" aria-label="Ronde ${x.nr}">${x.nr}</button>`).join("")}</div>` : "";
   const gaat = `${s.gaat === ik ? "Jij ging" : esc(naam(s.gaat)) + " ging"} op ${KLEURNAAM[s.trump]}. Wij ${p.w}, zij ${p.z}${p.flag ? ` (${p.who === "w" ? "wij" : "zij"} ${{ nat: "nat", pit: "speelden pit", verz: "verzaakten" }[p.flag]})` : ""}.`;
   if (!klaar) return kop + nav + `<p>${gaat}</p><p class="stil" role="status">Ik reken de ronde na…</p>`;
@@ -225,7 +226,7 @@ function terugHtml() {
   return h + `<div class="vak"><h2>Zo zaten de kaarten</h2>${[0, 1, 2, 3].map(q => `<div><h3>${esc(naam(q))}</h3><div class="kkrij">${sorteer(hand(q), s.trump).map(kaartKort).join(" ")}</div></div>`).join("")}</div><button class="btn hoofd" data-doe="terugDicht">Sluiten</button>`;
 }
 const trainKeuze = () => (tr ? `<div class="vak"><h2>Trainen</h2><label class="veld">Tips tijdens het spelen<select class="txt" data-train="tips">${Object.entries(TIPS).map(([v, l]) => optie(v, l, tipStand())).join("")}</select></label>` +
-  `<label class="veld">Wat tel je mee?<select class="txt" data-train="niveau">${Object.entries(tr.NIVEAUS).map(([v, l]) => optie(v, v + ". " + l, niveau())).join("")}</select></label>` +
+  `<label class="veld">Wat tel je mee?<select class="txt" data-train="telniveau">${Object.entries(tr.NIVEAUS).map(([v, l]) => optie(v, v + ". " + l, niveau())).join("")}</select></label>` +
   `<label class="veld">Evaluatie na elke ronde<select class="txt" data-train="evaluatie">${optie("1", "Aan", evalAan() ? "1" : "")}${optie("", "Uit", evalAan() ? "1" : "")}</select></label><p class="stil">Een tip gebruikt alleen wat jij ook kunt weten: je eigen kaarten, wat er op tafel ligt en wat je bijhoudt. Het gaat om wat voor jullie als team het best is.</p></div>` : "");
 
 // ---------- Spiekbriefje ----------
@@ -531,7 +532,7 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("change", e => {
   if (e.target.matches?.("[data-skinkeuze]")) { zetSkin(e.target.value); e.target.blur(); toast(skin() === "strand" ? "Zeilen op, de wind staat goed!" : "Terug op het groene laken."); return; }
-  if (e.target.dataset?.train) { LS.set(e.target.dataset.train, { tips: v => v, niveau: v => +v, evaluatie: v => !!v }[e.target.dataset.train](e.target.value)); tipOpen = null; e.target.blur(); render(); return; }
+  if (e.target.dataset?.train) { LS.set(e.target.dataset.train, { tips: v => v, telniveau: v => +v, evaluatie: v => !!v }[e.target.dataset.train](e.target.value)); tipOpen = null; e.target.blur(); render(); return; }
   const k = e.target.dataset?.set; if (!k) return;
   const v = k === "rounds" || k === "boeren" ? +e.target.value : e.target.value;
   e.target.blur();
