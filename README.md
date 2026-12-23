@@ -27,7 +27,7 @@ Zusje van [klaverjas-score](https://github.com/dsoveen/klaverjas-score): de tell
 | `skins/` | Uiterlijk per telefoon; een skin toevoegen staat bovenin `skins.css` |
 | `net-firebase.js`, `config.js` | Verbinding met Firebase |
 | `robot.js`, `net-oefen.js` | Oefenen tegen drie robots |
-| `trainer.js` | Tips tijdens het oefenen en evaluatie per ronde |
+| `trainer.js` | Tips tijdens het oefenen en evaluatie per ronde, op zes niveaus van kaarten tellen |
 | `net-lokaal.js`, `test/vier.html` | Testen zonder Firebase |
 | `firestore.rules` | Wie wat mag lezen en schrijven |
 

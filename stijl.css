@@ -133,6 +133,7 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .kkrij { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .beurtvak { gap: 8px; } .kopje { justify-content: space-between; } .rondekeuze { flex-wrap: wrap; } .rondekeuze .btn { min-width: 46px; padding-inline: 8px; }
 .tag.o-goed { background: var(--felt-soft); color: var(--fg); } .tag.o-beter { background: var(--gold-soft); color: var(--gold); } .tag.vrij { background: var(--sunk); color: var(--muted); }
+.teller { background: var(--sunk); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 summary { cursor: pointer; font-size: 14px; color: var(--muted); padding: 8px 0; } details p { font-size: 15px; }
 
 /* Weinig hoogte: met een open tip bij het bieden de keuze compact houden, zodat de knoppen in beeld blijven */
