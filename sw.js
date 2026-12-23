@@ -1,5 +1,5 @@
 // Laat de app snel openen. Verhoog VERSIE na een wijziging, samen met APP_VERSIE in app.js.
-const VOOR = "klaverjas-online-", VERSIE = VOOR + "11";
+const VOOR = "klaverjas-online-", VERSIE = VOOR + "12";
 const BASIS = ["./", "./index.html", "./stijl.css", "./skins/skins.css", "./skins/laken-rug.svg", "./skins/strand-rug.svg", "./skins/strand-zee.svg", "./skins/strand-branding.svg", "./skins/strand-windsurf.svg", "./skins/strand-wing.svg", "./app.js", "./kaarten.js", "./telling.js", "./spel.js", "./net-firebase.js", "./net-oefen.js", "./robot.js", "./trainer.js", "./config.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSIE).then(c => c.addAll(BASIS)).then(() => self.skipWaiting())));
 // Alleen eigen oude versies opruimen: de scoreapp staat op hetzelfde adres

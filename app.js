@@ -1,9 +1,9 @@
-import { KLEUREN, KLEURNAAM, TEKEN, WAARDENAAM, team, kaartnaam, naspelen, toegestaan, sorteer } from "./kaarten.js";
+import { KLEUREN, KLEURNAAM, TEKEN, WAARDENAAM, team, kaartnaam, naspelen, toegestaan, sorteer, punten, VOLGORDE } from "./kaarten.js";
 import { DEFAULT_SETTINGS, score, totalsOf, gameDoc } from "./telling.js";
 import { nieuwPotje, deel, kiesTroef, speelKaart, magPassen, kanMelden, meldVerzaken, SpelFout, nieuwId } from "./spel.js";
 
 // Verhoog samen met VERSIE in sw.js
-const APP_VERSIE = "0.11";
+const APP_VERSIE = "0.12";
 const lokaal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const DEMO = lokaal && new URLSearchParams(location.search).get("demo");
 const OEFEN = !DEMO && new URLSearchParams(location.search).has("oefenen");   // alleen tegen robots, zonder internet
@@ -25,6 +25,7 @@ let scherm = "laden", bericht = null;
 let bod = null;   // afgelopen biedronde die nog even in beeld blijft: { tot, sinds, gepast, gaat, kleur, kaart }
 let deling = null;   // begin van een ronde: { ronde, sinds } zolang de kaarten binnenkomen en omdraaien
 let kleurVanaf = 0;  // moment waarop de gedraaide kleurkaart omdraait
+let spiek = false;   // spiekbriefje open
 let tipOpen = null, terug = null, getekend = "";   // tipOpen: sleutel van de beurt met een open tip; terug: nummer van de ronde die wordt nabekeken
 let gekozen = null, bezig = false, vast = 0, vorigN = null, vorigeRonde = null, stoelForm = null, menuOpen = false, qrOpen = false, vraag = null;
 
@@ -222,6 +223,19 @@ function terugHtml() {
 const trainKeuze = () => (tr ? `<div class="vak"><h2>Trainen</h2><label class="veld">Tips tijdens het spelen<select class="txt" data-train="tips">${Object.entries(TIPS).map(([v, l]) => optie(v, l, tipStand())).join("")}</select></label>` +
   `<label class="veld">Evaluatie na elke ronde<select class="txt" data-train="evaluatie">${optie("1", "Aan", evalAan() ? "1" : "")}${optie("", "Uit", evalAan() ? "1" : "")}</select></label><p class="stil">Een tip gebruikt alleen wat jij ook kunt weten: je eigen kaarten en wat er is gespeeld.</p></div>` : "");
 
+// ---------- Spiekbriefje ----------
+function spiekHtml() {
+  const T = spel?.phase === "spelen" ? spel.trump : null, set = spel?.set || (tafel ? instellingen() : DEFAULT_SETTINGS), k = T || "S", ander = KLEUREN.find(x => x !== k);
+  const rij = (kl, troef) => sorteer([...VOLGORDE].map(w => kl + w), troef).map(c => [WAARDENAAM[c[1]], punten(c, troef)]);
+  const a = rij(k, k), b = rij(ander, k), cel = ([w, p]) => `<td class="sw">${w}</td><td>${p || "–"}</td>`;
+  const roem = [["Drie op een rij", 20], ["Vier op een rij", 50], ["Stuk: heer en vrouw van troef", 20], ["Vier dezelfde", 100], ["Vier boeren", set.boeren]];
+  return `<div class="bladkop"><h1>Spiekbriefje</h1><button class="btn" data-doe="spiekDicht">Sluiten</button></div>` +
+    `<div class="vak"><h2>Volgorde en punten</h2><table class="spiek"><tr><th colspan="2">Troef${T ? ` <span class="kk ${rood(T) ? "rood" : ""}">${TEKEN[T]}</span>` : ""}</th><th colspan="2">Andere kleuren</th></tr>${a.map((x, i) => `<tr>${cel(x)}${cel(b[i])}</tr>`).join("")}</table><p class="stil">Bovenaan staat de sterkste kaart. B is boer, V vrouw, H heer.</p></div>` +
+    `<div class="vak"><h2>Roem</h2><table class="spiek">${roem.map(([n, p]) => `<tr><td>${n}</td><td>${p}</td></tr>`).join("")}</table><p class="stil">Een rij is van één kleur, in de volgorde 7 8 9 10 B V H A, ook bij troef. Stuk telt bij een rij op. Roem is voor wie de slag wint.</p></div>` +
+    `<div class="vak"><h2>De ronde</h2><table class="spiek"><tr><td>Laatste slag</td><td>10 extra</td></tr><tr><td>Alle punten samen</td><td>162</td></tr><tr><td>Pit: alle acht slagen</td><td>100 extra</td></tr></table><p class="stil">Wie gaat, moet meer dan de helft van alle punten halen, roem meegeteld. Anders ben je nat en krijgt de tegenpartij alles.</p>` +
+    `<p class="stil">${set.variant === "amsterdams" ? "Amsterdams: kun je niet bekennen, dan moet je troeven, behalve als de slag aan je maat is." : "Rotterdams: kun je niet bekennen, dan moet je troeven, ook als de slag aan je maat is."} Ligt er al troef, dan moet je er overheen als dat kan.</p></div>`;
+}
+
 // ---------- Uiterlijk (alleen deze telefoon) ----------
 const SKINS = { "": ["Groen laken", "#15543a"], strand: ["Strand", "#07485f"] };
 const skin = () => document.documentElement.dataset.skin || "";
@@ -233,6 +247,7 @@ function zetSkin(v) {
   new Image().src = "skins/" + (v || "laken") + "-rug.svg";   // achterkant vast ophalen, anders is hij er bij de eerste deal te laat
 }
 zetSkin(skin());
+const SPIEKKNOP = '<button class="btn" data-doe="spiek">Spiekbriefje: volgorde en punten</button>';
 const uiterlijk = () => `<div class="vak"><h2>Uiterlijk</h2><label class="veld">Alleen op deze telefoon<select class="txt" data-skinkeuze>${Object.entries(SKINS).map(([k, [n]]) => optie(k, n, skin())).join("")}</select></label></div>`;
 
 // ---------- Schermen ----------
@@ -250,7 +265,7 @@ function begin() {
     `<div class="vak"><h2>Oefenen en trainen</h2><p class="stil">Speel in je eentje een potje met drie robots. Met tips en een evaluatie als je dat wilt.</p><button class="btn" data-doe="oefen">Oefenen met robots</button></div>` +
     `<div class="vak"><h2>Nieuwe tafel</h2><label class="veld">Naam van de tafel<input class="txt" id="nNaam" maxlength="30" autocomplete="off"></label><button class="btn hoofd" data-doe="maak">Tafel maken</button></div>` +
     `<div class="vak"><h2>Uitgenodigd?</h2><p class="stil">Open de link die je kreeg, of plak hem hier.</p><div class="rij"><input class="txt groei" id="nLink" aria-label="Uitnodigingslink" autocomplete="off"><button class="btn" data-doe="plak">Aanschuiven</button></div></div>` +
-    uiterlijk() + `<p class="stil">Versie ${APP_VERSIE}</p>`;
+    SPIEKKNOP + uiterlijk() + `<p class="stil">Versie ${APP_VERSIE}</p>`;
 }
 function uitnodiging() {
   if (OEFEN) return "";
@@ -292,7 +307,7 @@ function lobby() {
   const vol = [0, 1, 2, 3].every(s => tafel.seats?.[s]), over = 4 - [0, 1, 2, 3].filter(s => tafel.seats?.[s]).length;
   return `<div class="rij"><h1 class="groei">${esc(tafel.name)}</h1><button class="btn" data-doe="begin">${OEFEN ? "Stoppen" : "Tafels"}</button></div>` +
     (OEFEN ? "<p>Je speelt samen met Piet tegen Anouk en Marieke. Dat zijn robots. Tik op een kaart om hem te kiezen en nog een keer om hem te spelen.</p>" : "") + stoelen(false) +
-    (vol ? (ikZit() !== null ? '<button class="btn hoofd" data-doe="start">Potje beginnen</button>' : '<p>De tafel is vol. Je kijkt mee.</p>') : `<p class="stil">Nog ${over} ${over === 1 ? "speler" : "spelers"} nodig.${ikZit() === null ? " Tik op een lege plaats om te gaan zitten." : ""}</p>` + uitnodiging()) + trainKeuze() + regels(false) + uiterlijk() + beheer();
+    (vol ? (ikZit() !== null ? '<button class="btn hoofd" data-doe="start">Potje beginnen</button>' : '<p>De tafel is vol. Je kijkt mee.</p>') : `<p class="stil">Nog ${over} ${over === 1 ? "speler" : "spelers"} nodig.${ikZit() === null ? " Tik op een lege plaats om te gaan zitten." : ""}</p>` + uitnodiging()) + trainKeuze() + SPIEKKNOP + regels(false) + uiterlijk() + beheer();
 }
 function beheer() {
   let h = "";
@@ -378,6 +393,7 @@ function renderSpel() {
         return kaartHtml(c, (d ? "komt " + o.cls + " " : "") + (mag ? (mag.includes(c) ? "kan" : "niet") : "") + (gekozen === c ? " op" : "") + (raad === c ? " raad" : ""), "button", `data-doe="kaart" data-v="${c}"` + (d ? ` style="--komt:${Math.round(d.sinds + i * 85 - Date.now())}ms;${o.stijl}"` : ""), o.rug);
       }).join("") + "</div></div>";
   } else h += '<div class="hand"><div class="hint">Je kijkt mee. Zit je hier? Neem je plaats over via het menu.</div></div>';
+  h = h.replace('<div class="hand">', '<div class="hand"><button class="spiekknop" data-doe="spiek" aria-label="Spiekbriefje: volgorde en punten">?</button>');
   $("app").innerHTML = h + "</div>";
 }
 // Is iemand van tafel gegaan? Dan wacht het spel zodra die plaats aan de beurt is.
@@ -425,6 +441,7 @@ function middenHtml(ik) {
 // ---------- Menu ----------
 function renderMenu() {
   const el = $("blad");
+  if (spiek) { if (el.hidden || el.dataset.ronde !== "spiek") { el.innerHTML = `<div class="pagina">${spiekHtml()}</div>`; el.hidden = false; el.dataset.ronde = "spiek"; el.scrollTop = 0; } return; }
   if (terug !== null && spel && tafel) {
     const pos = el.hidden || el.dataset.ronde !== String(terug) ? 0 : el.scrollTop, open = pos ? [...el.querySelectorAll("details")].map(x => x.open) : [];
     el.innerHTML = `<div class="pagina">${terugHtml()}</div>`; el.hidden = false; el.dataset.ronde = terug;
@@ -443,7 +460,7 @@ function renderMenu() {
       `<tr><td><b>Totaal</b></td><td><b>${t.w}</b></td><td><b>${t.z}</b></td></tr></table>${evalAan() && rondes().length ? `<button class="btn" data-doe="terug" data-v="${rondes().at(-1).nr}">Rondes nabespreken</button>` : ""}</div>`;
   }
   if (potjes.length) h += `<div class="vak"><h2>Alle potjes</h2><table>${potjes.slice().sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 30).map(p => `<tr><td>${new Date(p.at).toLocaleDateString("nl-NL", { day: "numeric", month: "short" })}</td><td>${esc(p.names.w)} – ${esc(p.names.z)}</td><td><b>${p.score.w} – ${p.score.z}</b></td></tr>`).join("")}</table></div>`;
-  h += trainKeuze() + stoelen(true) + uitnodiging() + regels(true) + uiterlijk() + beheer() + '<button class="btn" data-doe="begin">' + (OEFEN ? "Stoppen met oefenen" : "Naar mijn tafels") + "</button>" + `<p class="stil">Versie ${APP_VERSIE}</p></div>`;
+  h += SPIEKKNOP + trainKeuze() + stoelen(true) + uitnodiging() + regels(true) + uiterlijk() + beheer() + '<button class="btn" data-doe="begin">' + (OEFEN ? "Stoppen met oefenen" : "Naar mijn tafels") + "</button>" + `<p class="stil">Versie ${APP_VERSIE}</p></div>`;
   el.innerHTML = h; el.hidden = false; el.scrollTop = pos;
 }
 
@@ -485,6 +502,8 @@ const acties = {
   oefen() { location.href = location.pathname + "?oefenen"; },
   troef: v => doe(s => kiesTroef(s, ikZit(), v || null)),
   kaart: tikKaart,
+  spiek() { spiek = true; render(); },
+  spiekDicht() { spiek = false; $("blad").hidden = true; render(); },
   tip() { tipOpen = tr.sleutel(spel, ikZit()); render(); },
   tipDicht() { tipOpen = "dicht" + tr.sleutel(spel, ikZit()); render(); },
   terug(v) { terug = +v; render(); },
@@ -514,7 +533,7 @@ document.addEventListener("change", e => {
   net.wijzigTafel(id, { ["settings." + k]: v, lastActive: nu() }).catch(mislukt);
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { if (terug !== null) acties.terugDicht(); else if (menuOpen) acties.menuDicht(); }
+  if (e.key === "Escape") { if (spiek) acties.spiekDicht(); else if (terug !== null) acties.terugDicht(); else if (menuOpen) acties.menuDicht(); }
   if (e.key === "Enter") { const a = { nNaam: "maak", nLink: "plak", sNaam: "stoelJa" }[e.target.id]; if (a) Promise.resolve(acties[a]()).catch(mislukt); }
 });
 // Scherm aan houden tijdens het spelen

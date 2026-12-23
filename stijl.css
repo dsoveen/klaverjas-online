@@ -119,6 +119,9 @@ h1 { font: 700 34px/1.05 var(--f-num); } h2 { font: 700 24px/1.1 var(--f-num); }
 .waaier .kaart.kan { transform: translateY(-4px); } .waaier .kaart.niet { filter: brightness(.68); } .waaier .kaart.op { transform: translateY(-14px); box-shadow: 0 0 0 3px var(--beurt); }
 @media (max-height: 480px) { .waaier { --k: 58px; } .slag, .midden { top: 50%; } .slag .op0 { transform: translate(0, 20px); } .slag .op2 { transform: translate(0, -20px); } .plek2 { left: 57%; } }
 
+.hand { position: relative; } .hint { padding-inline: 46px; }
+.spiekknop { position: absolute; right: 4px; top: 0; width: 44px; height: 38px; display: grid; place-items: center; font: 700 18px/1 var(--f-body); z-index: 2; } .spiekknop::before { content: ""; position: absolute; width: 28px; height: 28px; border: 2px solid currentColor; border-radius: 50%; opacity: .7; }
+.spiek td { padding: 5px 4px; } .spiek td:last-child { font-weight: 700; } .spiek .sw { font: 700 21px/1.1 var(--f-num); text-align: left; } .spiek th[colspan] { text-align: left; font-size: 14px; } .spiek td:nth-child(2):not(:last-child) { font-weight: 700; padding-right: 28px; } .spiek td:nth-child(3) { padding-left: 16px; } .spiek th:nth-child(2) { padding-left: 16px; }
 /* Trainen: tips en nabespreken */
 .tipknop { position: absolute; left: 8px; bottom: 6px; z-index: 4; font-size: 14px; font-weight: 700; background: var(--beurt); color: #2a1f00; padding: 8px 16px; border-radius: 9px; min-height: 44px; }
 .tip { flex: none; background: var(--surface); color: var(--fg); padding: 10px 46px 10px 14px; font-size: 14px; line-height: 1.35; position: relative; display: flex; flex-direction: column; gap: 3px; width: 100%; max-width: 560px; margin: 0 auto; z-index: 7; user-select: text; -webkit-user-select: text; }
