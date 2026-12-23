@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Klaverjas online</title>
+<meta name="description" content="Klaverjassen met z'n vieren, ieder op de eigen telefoon.">
+<meta name="theme-color" content="#1d6a48">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Klaverjas online">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body>
+<main id="app"><div class="pagina"><p class="stil">Klaverjas online laden…</p></div></main>
+<div id="blad" class="blad" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+<script>
+  setTimeout(function () { if (!window.__klaar) document.querySelector("#app p").textContent = "Laden lukt niet. Controleer je internetverbinding en open de app opnieuw."; }, 12000);
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

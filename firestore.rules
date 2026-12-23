@@ -1,0 +1,114 @@
+// Regels voor Klaverjas online. Het project wordt gedeeld met de scoreapp.
+// Vervang de bestaande regels dus NIET: plak alleen het blok "match /tafels/{id}" erbij (zie README).
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== BEGIN Klaverjas online =====
+    match /tafels/{id} {
+      function ik() { return request.auth.uid; }
+      function pad() { return /databases/$(database)/documents/tafels/$(id); }
+      function tafel() { return get(pad()).data; }
+      function lid() { return request.auth != null && ik() in tafel().members; }
+      function op(t, s) { return t.seats.get(s, {}).get('uid', '') == ik(); }
+      function speler() { return lid() && (op(tafel(), '0') || op(tafel(), '1') || op(tafel(), '2') || op(tafel(), '3')); }
+
+      // --- De tafel zelf ---
+      function veranderd() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function ledenDiff() { return request.resource.data.members.diff(resource.data.members); }
+      // Een plaats mag alleen veranderen als je er zelf gaat zitten of er zelf van opstaat
+      function plaatsOk(s) {
+        return resource.data.seats.get(s, {}) == request.resource.data.seats.get(s, {})
+          || op(request.resource.data, s)
+          || (op(resource.data, s) && !(s in request.resource.data.seats));
+      }
+      function eenPlaats() {
+        let n = request.resource.data;
+        return !(op(n, '0') && (op(n, '1') || op(n, '2') || op(n, '3')))
+          && !(op(n, '1') && (op(n, '2') || op(n, '3')))
+          && !(op(n, '2') && op(n, '3'));
+      }
+      function plaatsenOk() {
+        return plaatsOk('0') && plaatsOk('1') && plaatsOk('2') && plaatsOk('3') && eenPlaats()
+          && request.resource.data.seats.keys().hasOnly(['0', '1', '2', '3']);
+      }
+      function wordtLid() {
+        return !(ik() in resource.data.members) && veranderd().hasOnly(['members'])
+          && ledenDiff().affectedKeys().hasOnly([ik()])
+          && request.resource.data.members[ik()].code == resource.data.code;
+      }
+      function vertrekt() {
+        return veranderd().hasOnly(['members', 'seats']) && ledenDiff().affectedKeys().hasOnly([ik()])
+          && !(ik() in request.resource.data.members) && plaatsenOk()
+          && !op(request.resource.data, '0') && !op(request.resource.data, '1')
+          && !op(request.resource.data, '2') && !op(request.resource.data, '3');
+      }
+
+      allow get: if request.auth != null && ik() in resource.data.members;
+      allow create: if request.auth != null && request.resource.data.owner == ik()
+        && request.resource.data.members.keys().hasOnly([ik()]) && request.resource.data.seats.size() == 0;
+      allow update: if request.auth != null && (wordtLid() || (ik() in resource.data.members && (
+          vertrekt()
+          || (veranderd().hasOnly(['seats', 'lastActive']) && plaatsenOk())
+          || (veranderd().hasOnly(['name', 'settings', 'lastActive']) && request.resource.data.name.size() <= 40)
+          || (veranderd().hasOnly(['code']) && resource.data.owner == ik()))));
+      allow delete: if request.auth != null && resource.data.owner == ik();
+
+      // --- Het lopende potje ---
+      match /spel/nu {
+        function oud() { return resource.data; }
+        function nieuw() { return request.resource.data; }
+        function zelfde(velden) { return !nieuw().diff(oud()).affectedKeys().hasAny(velden); }
+        function aanDeBeurt() { return lid() && op(tafel(), string(oud().turn)); }
+
+        function beginStand() { return nieuw().phase == 'delen' && nieuw().rounds.size() == 0 && nieuw().plays.size() == 0; }
+        function deelt() {
+          return oud().phase == 'delen' && nieuw().phase == 'bieden' && nieuw().plays.size() == 0
+            && zelfde(['rounds', 'potje', 'set', 'dealer']);
+        }
+        function kiest() {
+          return oud().phase == 'bieden' && nieuw().phase in ['bieden', 'spelen']
+            && zelfde(['rounds', 'potje', 'set', 'dealer', 'plays', 'ronde', 'eerste']);
+        }
+        // De kaart moet uit je eigen hand komen en nog niet gespeeld zijn
+        function speelt() {
+          let n = oud().plays.size();
+          let kaart = nieuw().plays[n];
+          return oud().phase == 'spelen' && nieuw().plays.size() == n + 1
+            && (n == 0 || nieuw().plays[0:n] == oud().plays)
+            && !(kaart in oud().plays)
+            && kaart in get(/databases/$(database)/documents/tafels/$(id)/handen/$(string(oud().turn))).data.cards
+            && zelfde(['potje', 'set', 'ronde', 'eerste', 'trump', 'gaat'])
+            && (n < 31 ? (nieuw().phase == 'spelen' && zelfde(['rounds', 'dealer']))
+                       : (nieuw().phase in ['delen', 'einde'] && nieuw().rounds.size() == oud().rounds.size() + 1));
+        }
+        function meldt() {
+          return oud().phase in ['delen', 'einde'] && nieuw().diff(oud()).affectedKeys().hasOnly(['rounds'])
+            && nieuw().rounds.size() == oud().rounds.size();
+        }
+
+        allow get: if lid();
+        allow create: if speler() && beginStand();
+        allow update: if (aanDeBeurt() && (deelt() || kiest() || speelt()))
+          || (speler() && (meldt() || (beginStand() && nieuw().potje != oud().potje)));
+        allow delete: if request.auth != null && tafel().owner == ik();
+      }
+
+      // --- Kaarten: alleen de speler op die plaats kan ze lezen, alleen de deler schrijft ze ---
+      match /handen/{s} {
+        function spel() { return get(/databases/$(database)/documents/tafels/$(id)/spel/nu).data; }
+        allow get: if lid() && op(tafel(), s);
+        allow create, update: if lid() && s in ['0', '1', '2', '3'] && spel().phase == 'delen' && op(tafel(), string(spel().turn));
+        allow delete: if request.auth != null && tafel().owner == ik();
+      }
+
+      match /potjes/{p} {
+        allow read: if lid();
+        allow create, update: if speler();
+        allow delete: if request.auth != null && tafel().owner == ik();
+      }
+    }
+    // ===== EINDE Klaverjas online =====
+
+  }
+}
