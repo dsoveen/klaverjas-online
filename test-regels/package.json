@@ -1,0 +1,7 @@
+{
+  "name": "klaverjas-online-regels",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "firebase emulators:exec --config ../firebase.json --only firestore --project demo-klaverjas \"node regels.mjs\"" },
+  "devDependencies": { "@firebase/rules-unit-testing": "^4.0.0", "firebase": "^11.0.0", "firebase-tools": "^14.0.0" }
+}

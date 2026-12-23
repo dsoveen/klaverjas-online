@@ -40,6 +40,10 @@ Zusje van [klaverjas-score](https://github.com/dsoveen/klaverjas-score): de tell
 
 Open daarna `http://localhost:8123/test/vier.html` voor vier telefoons naast elkaar (`?opnieuw` begint opnieuw).
 
+De Firestore-regels testen kan met de emulator (heeft Java nodig). Doe dit na elke wijziging in `firestore.rules`:
+
+    cd test-regels && npm install && npm test
+
 ## Iets aanpassen
 
 Verhoog bij elke wijziging `APP_VERSIE` in `app.js` en `VERSIE` in `sw.js`.
